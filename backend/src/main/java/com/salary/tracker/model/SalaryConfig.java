@@ -47,18 +47,24 @@ public class SalaryConfig {
 
     public static class SkinConfig {
         private String skinId = "maltese";
+        private String styleId = "tech";
         private boolean carouselEnabled = true;
         private int carouselIntervalSec = 8;
-        private double cardOpacity = 0.80;
+        private double cardOpacity = 0.68;
+        private double bgOverlayOpacity = 0.25;
 
         public String getSkinId() { return skinId; }
         public void setSkinId(String skinId) { this.skinId = skinId; }
+        public String getStyleId() { return styleId; }
+        public void setStyleId(String styleId) { this.styleId = styleId; }
         public boolean isCarouselEnabled() { return carouselEnabled; }
         public void setCarouselEnabled(boolean carouselEnabled) { this.carouselEnabled = carouselEnabled; }
         public int getCarouselIntervalSec() { return carouselIntervalSec; }
         public void setCarouselIntervalSec(int carouselIntervalSec) { this.carouselIntervalSec = carouselIntervalSec; }
         public double getCardOpacity() { return cardOpacity; }
         public void setCardOpacity(double cardOpacity) { this.cardOpacity = cardOpacity; }
+        public double getBgOverlayOpacity() { return bgOverlayOpacity; }
+        public void setBgOverlayOpacity(double bgOverlayOpacity) { this.bgOverlayOpacity = bgOverlayOpacity; }
     }
 
     // "daily" | "monthly"
@@ -80,6 +86,12 @@ public class SalaryConfig {
 
     // 本月额外补贴/扣款
     private double monthAdjustment = 0.0;
+
+    // 餐补与实习补贴
+    private String mealAllowanceMode = "daily"; // "daily" | "monthly"
+    private double mealAllowanceAmount = 0.0;
+    private String internSubsidyMode = "monthly"; // "monthly" | "daily"
+    private double internSubsidyAmount = 0.0;
 
     // 每日签到奖励金额（默认 20 元）
     private double checkInBonus = 20.0;
@@ -114,6 +126,14 @@ public class SalaryConfig {
     public void setBigWeekAnchorMonday(String bigWeekAnchorMonday) { this.bigWeekAnchorMonday = bigWeekAnchorMonday; }
     public double getMonthAdjustment() { return monthAdjustment; }
     public void setMonthAdjustment(double monthAdjustment) { this.monthAdjustment = monthAdjustment; }
+    public String getMealAllowanceMode() { return mealAllowanceMode; }
+    public void setMealAllowanceMode(String mealAllowanceMode) { this.mealAllowanceMode = mealAllowanceMode; }
+    public double getMealAllowanceAmount() { return mealAllowanceAmount; }
+    public void setMealAllowanceAmount(double mealAllowanceAmount) { this.mealAllowanceAmount = mealAllowanceAmount; }
+    public String getInternSubsidyMode() { return internSubsidyMode; }
+    public void setInternSubsidyMode(String internSubsidyMode) { this.internSubsidyMode = internSubsidyMode; }
+    public double getInternSubsidyAmount() { return internSubsidyAmount; }
+    public void setInternSubsidyAmount(double internSubsidyAmount) { this.internSubsidyAmount = internSubsidyAmount; }
     public double getCheckInBonus() { return checkInBonus; }
     public void setCheckInBonus(double checkInBonus) { this.checkInBonus = checkInBonus; }
     public Map<Integer, List<TimeSlot>> getSchedules() { return schedules; }
