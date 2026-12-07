@@ -1,0 +1,48 @@
+package com.salary.tracker.controller;
+
+import com.salary.tracker.model.SalaryConfig;
+import com.salary.tracker.service.SalaryService;
+import com.salary.tracker.service.SkinService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api")
+@CrossOrigin(origins = "*")
+public class SalaryController {
+
+    private final SalaryService salaryService;
+    private final SkinService skinService;
+
+    public SalaryController(SalaryService salaryService, SkinService skinService) {
+        this.salaryService = salaryService;
+        this.skinService = skinService;
+    }
+
+    @GetMapping("/state")
+    public Map<String, Object> getState() {
+        return salaryService.getStatePayload();
+    }
+
+    @PutMapping("/config")
+    public SalaryConfig updateConfig(@RequestBody SalaryConfig config) {
+        return salaryService.updateConfig(config);
+    }
+
+    @PostMapping("/checkin")
+    public Map<String, Object> checkInToday() {
+        return salaryService.checkInToday();
+    }
+
+    @PostMapping("/reset")
+    public SalaryConfig resetDefault() {
+        return salaryService.resetDefault();
+    }
+
+    @GetMapping("/skins")
+    public List<SkinService.SkinInfo> getSkins() {
+        return skinService.getAllSkins();
+    }
+}
