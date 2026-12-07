@@ -394,6 +394,7 @@ import {
   LOCAL_STORAGE_KEY,
   LEGACY_STORAGE_KEY,
   pad2,
+  pad3,
   formatFen,
   formatDurationMs,
   getBeijingParts,
