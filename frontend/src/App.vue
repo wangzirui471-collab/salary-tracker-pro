@@ -226,7 +226,7 @@
     </div>
 
     <!-- 顶部极简导航栏（桌面纯净模式下隐藏） -->
-    <header v-if="!desktopMode" class="glass-card navbar">
+    <header v-if="!desktopMode" ref="navbarRef" class="glass-card navbar">
       <div class="nav-left">
         <div class="brand-badge">
           <BrandLogo :size="40" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" />
@@ -317,7 +317,7 @@
         :editing="layoutEditMode"
         :free-mode="Boolean(config.dialLayout?.customPositioned)"
         :rect="config.dialLayout?.salaryDial"
-        :min-top-px="desktopMode ? 68 : 114"
+        :min-top-px="desktopMode ? 68 : standardMinTopPx"
         @ensure-free="ensureFreeLayout"
         @update:rect="val => { config.dialLayout.salaryDial = val }"
         @commit="saveConfig"
@@ -357,7 +357,7 @@
         :editing="layoutEditMode"
         :free-mode="Boolean(config.dialLayout?.customPositioned)"
         :rect="config.dialLayout?.offWorkDial"
-        :min-top-px="desktopMode ? 68 : 114"
+        :min-top-px="desktopMode ? 68 : standardMinTopPx"
         @ensure-free="ensureFreeLayout"
         @update:rect="val => { config.dialLayout.offWorkDial = val }"
         @commit="saveConfig"
@@ -1182,7 +1182,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { UI_STYLES } from './styles24.js'
 import { listLocalWallpapers, saveLocalWallpaperFile, deleteLocalWallpaper } from './utils/customWallpapers.js'
 import { getCnHolidayInfo } from './utils/cnHolidays.js'
@@ -1224,6 +1224,8 @@ const layoutEditMode = ref(false)
 const desktopUrlCopied = ref(false)
 const salaryBoxRef = ref(null)
 const offWorkBoxRef = ref(null)
+const navbarRef = ref(null)
+const standardMinTopPx = ref(118)
 const loaded = ref(false)
 const backendAvailable = ref(false)
 const config = ref(null)
@@ -1271,6 +1273,28 @@ let toastTimer = null
 let telemetryTimer = null
 let saveBadgeTimer = null
 let autoSaveTimer = null
+let navbarResizeObserver = null
+
+function measureStandardMinTop() {
+  if (desktopMode.value || !navbarRef.value) return
+  const rect = navbarRef.value.getBoundingClientRect()
+  if (rect && rect.bottom > 0) {
+    standardMinTopPx.value = Math.max(96, Math.ceil(rect.bottom) + 12)
+  }
+}
+
+function bindNavbarResizeObserver() {
+  if (navbarResizeObserver) {
+    navbarResizeObserver.disconnect()
+    navbarResizeObserver = null
+  }
+  if (typeof ResizeObserver !== 'undefined' && navbarRef.value && !desktopMode.value) {
+    navbarResizeObserver = new ResizeObserver(() => {
+      measureStandardMinTop()
+    })
+    navbarResizeObserver.observe(navbarRef.value)
+  }
+}
 
 function pad2(n) { return String(n).padStart(2, '0') }
 function pad3(n) { return String(n).padStart(3, '0') }
@@ -2687,6 +2711,17 @@ watch(
   () => { if (loaded.value) restartCarousel() }
 )
 
+watch(
+  () => [desktopMode.value, activePage.value, loaded.value, winAppStatus.value.isRaised],
+  () => {
+    nextTick(() => {
+      bindNavbarResizeObserver()
+      measureStandardMinTop()
+    })
+  },
+  { immediate: true }
+)
+
 function onVisibilityChange() {
   documentHidden.value = document.hidden
 }
@@ -2757,8 +2792,13 @@ onMounted(() => {
   }
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('keydown', onGlobalKeyDown)
+  window.addEventListener('resize', measureStandardMinTop)
   fetchInitData().then(() => {
     restartHydrateTimer()
+    nextTick(() => {
+      bindNavbarResizeObserver()
+      measureStandardMinTop()
+    })
   })
   startClockLoop()
   telemetryTimer = setInterval(pushWinAppTelemetry, 500)
@@ -2773,8 +2813,13 @@ onUnmounted(() => {
   if (telemetryTimer) clearInterval(telemetryTimer)
   if (saveBadgeTimer) clearTimeout(saveBadgeTimer)
   if (autoSaveTimer) clearTimeout(autoSaveTimer)
+  if (navbarResizeObserver) {
+    navbarResizeObserver.disconnect()
+    navbarResizeObserver = null
+  }
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('keydown', onGlobalKeyDown)
+  window.removeEventListener('resize', measureStandardMinTop)
   delete window.__salaryDesktopAction
 })
 </script>
