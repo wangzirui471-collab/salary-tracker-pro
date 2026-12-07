@@ -45,13 +45,34 @@ public class SalaryConfig {
         public void setCheckInTime(String checkInTime) { this.checkInTime = checkInTime; }
     }
 
+    public static class IncentiveItem {
+        private double amount;
+        private String icon;
+        private String text;
+
+        public IncentiveItem() {}
+
+        public IncentiveItem(double amount, String icon, String text) {
+            this.amount = amount;
+            this.icon = icon;
+            this.text = text;
+        }
+
+        public double getAmount() { return amount; }
+        public void setAmount(double amount) { this.amount = amount; }
+        public String getIcon() { return icon; }
+        public void setIcon(String icon) { this.icon = icon; }
+        public String getText() { return text; }
+        public void setText(String text) { this.text = text; }
+    }
+
     public static class SkinConfig {
         private String skinId = "maltese";
         private String styleId = "tech";
         private boolean carouselEnabled = true;
         private int carouselIntervalSec = 8;
-        private double cardOpacity = 0.68;
-        private double bgOverlayOpacity = 0.25;
+        private double cardOpacity = 0.44;
+        private double bgOverlayOpacity = 0.0;
 
         public String getSkinId() { return skinId; }
         public void setSkinId(String skinId) { this.skinId = skinId; }
@@ -108,6 +129,15 @@ public class SalaryConfig {
     // 皮肤设置
     private SkinConfig skinConfig = new SkinConfig();
 
+    // 天气城市配置
+    private String weatherCity = "北京";
+    private double weatherLat = 39.9042;
+    private double weatherLon = 116.4074;
+
+    // 自定义激励目标列表
+    private List<IncentiveItem> customDailyIncentives = new ArrayList<>();
+    private List<IncentiveItem> customMonthlyIncentives = new ArrayList<>();
+
     public String getPayMode() { return payMode; }
     public void setPayMode(String payMode) { this.payMode = payMode; }
     public double getDailyWage() { return dailyWage; }
@@ -144,6 +174,16 @@ public class SalaryConfig {
     public void setCheckInRecords(Map<String, CheckInRecord> checkInRecords) { this.checkInRecords = checkInRecords; }
     public SkinConfig getSkinConfig() { return skinConfig; }
     public void setSkinConfig(SkinConfig skinConfig) { this.skinConfig = skinConfig; }
+    public String getWeatherCity() { return weatherCity; }
+    public void setWeatherCity(String weatherCity) { this.weatherCity = weatherCity; }
+    public double getWeatherLat() { return weatherLat; }
+    public void setWeatherLat(double weatherLat) { this.weatherLat = weatherLat; }
+    public double getWeatherLon() { return weatherLon; }
+    public void setWeatherLon(double weatherLon) { this.weatherLon = weatherLon; }
+    public List<IncentiveItem> getCustomDailyIncentives() { return customDailyIncentives; }
+    public void setCustomDailyIncentives(List<IncentiveItem> customDailyIncentives) { this.customDailyIncentives = customDailyIncentives; }
+    public List<IncentiveItem> getCustomMonthlyIncentives() { return customMonthlyIncentives; }
+    public void setCustomMonthlyIncentives(List<IncentiveItem> customMonthlyIncentives) { this.customMonthlyIncentives = customMonthlyIncentives; }
 
     public static List<TimeSlot> copySlots(List<TimeSlot> src) {
         List<TimeSlot> res = new ArrayList<>();

@@ -1,5 +1,5 @@
 <template>
-  <!-- 清晰透亮的多背景轮播层 -->
+  <!-- 原汁原味高清壁纸全屏嵌入层 -->
   <div class="bg-stage">
     <div
       class="bg-layer"
@@ -15,7 +15,16 @@
         opacity: activeLayer === 'B' ? 1 : 0
       }"
     ></div>
-    <div class="bg-overlay"></div>
+    <div class="bg-overlay" :style="{ '--bg-overlay-alpha': config?.skinConfig?.bgOverlayOpacity ?? 0 }"></div>
+  </div>
+
+  <!-- 纯享壁纸模式：只留极小悬浮数字与恢复按钮，全屏欣赏高清壁纸 -->
+  <div v-if="pureWallpaperMode && loaded" class="glass-card pure-wallpaper-bar" :style="themeCssVars">
+    <span style="font-family: monospace; font-weight: 800; color: var(--accent);">今日 ¥{{ formatFen(todayEarnedTotal) }}</span>
+    <span class="hint">·</span>
+    <span class="hint">{{ stopwatchHeadline }} {{ stopwatchDigits }}</span>
+    <button class="btn btn-primary btn-sm" @click="pureWallpaperMode = false">恢复面板</button>
+    <button class="btn btn-sm" @click="nextWallpaper">换张壁纸</button>
   </div>
 
   <!-- 工作日首次进入自动弹出的签到窗口 -->
@@ -23,8 +32,8 @@
     <div class="modal-box" :style="themeCssVars">
       <div class="brand-icon" style="width: 60px; height: 60px; margin: 0 auto; font-size: 28px;">¥</div>
       <h2 style="font-size: 20px;">工作日打卡签到领奖金</h2>
-      <p class="hint">今天是工作日（{{ todayDateKey }}），签到即可在今日日薪上直接增加：</p>
-      <div style="font-size: 34px; font-weight: 800; color: var(--accent); font-family: monospace;">
+      <p class="hint">今天是工作日（{{ todayDateKey }}），签到后今日金额立即直接增加：</p>
+      <div style="font-size: 36px; font-weight: 800; color: var(--accent); font-family: monospace;">
         +{{ formatFen(config.checkInBonus || 20) }} 元
       </div>
       <div style="display: flex; gap: 10px; justify-content: center;">
@@ -36,8 +45,8 @@
     </div>
   </div>
 
-  <div class="app-shell" :style="themeCssVars" v-if="loaded">
-    <!-- 顶部极简导航 -->
+  <div class="app-shell" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
+    <!-- 顶部极简导航栏 -->
     <header class="glass-card navbar">
       <div class="nav-left">
         <div class="brand-badge">
@@ -57,13 +66,30 @@
       </div>
 
       <div class="nav-right">
-        <button v-if="todayIsWorkDay && !checkedInToday" class="btn btn-primary btn-sm" @click="showCheckInModal = true">
-          签到 +20元
-        </button>
-        <span v-else-if="todayIsWorkDay && checkedInToday" class="tag">✓ 今日已签 +20元</span>
+        <!-- 天气系统（严格放在已签到+20元正上方） -->
+        <div class="weather-checkin-stack">
+          <WeatherWidget
+            :city="config.weatherCity || '北京'"
+            :lat="config.weatherLat ?? 39.9042"
+            :lon="config.weatherLon ?? 116.4074"
+            @update-city="onUpdateCity"
+          />
+
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button v-if="todayIsWorkDay && !checkedInToday" class="btn btn-primary btn-sm" @click="showCheckInModal = true">
+              今日可签到 +{{ Math.round(config.checkInBonus || 20) }}元
+            </button>
+            <span v-else-if="todayIsWorkDay && checkedInToday" class="tag">
+              ✓ 今日已签到 +{{ formatFen(todayBonus) }}元
+            </span>
+            <span v-else class="tag">今日休息日</span>
+
+            <button class="btn btn-sm" @click="pureWallpaperMode = true" title="隐藏面板全屏看壁纸">纯享壁纸</button>
+          </div>
+        </div>
 
         <div class="clock-box">
-          <div class="clock-date">{{ bj.year }}-{{ pad2(bj.month) }}-{{ pad2(bj.day) }} {{ dayNames[bj.weekday] }} 北京时间</div>
+          <div class="clock-date">{{ bj.year }}-{{ pad2(bj.month) }}-{{ pad2(bj.day) }} {{ dayNames[bj.weekday] }}</div>
           <div class="clock-time">
             {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span class="clock-ms">.{{ pad3(bj.ms) }}</span>
           </div>
@@ -71,63 +97,32 @@
       </div>
     </header>
 
-    <!-- 页面 1：极简今日实时（只保留今日已赚工资 + 上班秒表倒计时） -->
-    <main v-if="activePage === 'today'" class="today-grid">
-      <!-- 左侧：今日已赚工资 -->
-      <section class="glass-card hero-money-wrap">
-        <div class="section-head" style="margin-bottom: 0;">
-          <div>
-            <span class="tag">{{ todayInfo.reason }}</span>
-            <span class="tag" style="margin-left: 6px; cursor: pointer;" @click="activePage = 'settings'">
-              {{ config.payMode === 'monthly' ? '月薪折算模式 ✎' : '日薪模式 ✎' }}
-            </span>
-          </div>
-          <button class="btn btn-sm" @click="activePage = 'month'">看本月总额 ¥{{ formatFen(monthSummary.earnedNow) }} →</button>
-        </div>
+    <!-- 页面 1：极简今日实时（左：圆形薪资表盘时钟 | 中：通透留白露壁纸 | 右：上班秒表倒计时） -->
+    <main v-if="activePage === 'today'" class="today-stage">
+      <SalaryClockDial
+        :today-earned-total="todayEarnedTotal"
+        :today-target-total="todayTargetTotal"
+        :today-bonus="todayBonus"
+        :today-ratio="todayRatio"
+        :total-ms="todayProgress.totalMs"
+        :per-second-rate="perSecondRate"
+        :elapsed-formatted="formatDurationMs(todayProgress.elapsedMs, true)"
+        :status-text="todayProgress.statusText"
+        :reason="todayInfo.reason"
+        :pay-mode="config.payMode"
+        :is-work-day="todayInfo.isWorkDay"
+        :month-earned="monthSummary.earnedNow"
+        :today-ordinal="monthSummary.todayOrdinal"
+        :beijing-second="bj.second"
+        :beijing-ms="bj.ms"
+        :accent-color="currentStyle.accent"
+        :secondary-color="currentStyle.secondary"
+        @go-settings="activePage = 'settings'"
+        @go-month="activePage = 'month'"
+      />
 
-        <div>
-          <div class="hint" style="margin-bottom: 6px;">今日已赚工资（精确到分）</div>
-          <div class="big-money">
-            <span class="big-currency">¥</span>
-            <span class="big-number">{{ formatFen(todayEarnedTotal) }}</span>
-          </div>
-          <div class="hint" style="margin-top: 8px; font-family: monospace;">
-            <template v-if="todayInfo.isWorkDay">
-              今日目标 ¥{{ formatFen(todayTargetTotal) }}
-              （基础 ¥{{ formatFen(todayBaseTargetWage) }}
-              <template v-if="todayBonus > 0"> + 签到 ¥{{ formatFen(todayBonus) }}</template>
-              <template v-if="todayMealAllowance > 0"> + 餐补 ¥{{ formatFen(todayMealAllowance) }}</template>
-              <template v-if="todayInternSubsidy > 0"> + 实习补贴 ¥{{ formatFen(todayInternSubsidy) }}</template>）
-            </template>
-            <template v-else>今日为休息日，好好放松一下吧</template>
-          </div>
-        </div>
-
-        <div style="display: grid; gap: 8px;">
-          <div style="display: flex; justify-content: space-between; font-size: 13px;">
-            <span>今日进度：<strong>{{ (todayRatio * 100).toFixed(2) }}%</strong></span>
-            <span>已工作：<strong style="font-family: monospace;">{{ formatDurationMs(todayProgress.elapsedMs, true) }}</strong></span>
-          </div>
-          <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: Math.min(100, todayRatio * 100) + '%' }"></div>
-          </div>
-        </div>
-
-        <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">今日总工时</div>
-            <div class="kpi-val">{{ (todayProgress.totalMs / 3600000).toFixed(2) }} 小时</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">每秒收益</div>
-            <div class="kpi-val">¥{{ perSecondRate.toFixed(4) }}/秒</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-label">本月第几天</div>
-            <div class="kpi-val">第 {{ monthSummary.todayOrdinal }} 个工作日</div>
-          </div>
-        </div>
-      </section>
+      <!-- 中间通透留白区：专门留给高清壁纸主角 -->
+      <div class="center-spacer"></div>
 
       <!-- 右侧：上班时间秒表倒计时 -->
       <section class="glass-card stopwatch-card">
@@ -161,23 +156,25 @@
       </section>
     </main>
 
-    <!-- 页面 2：月度总览（本月总额、日薪对比、餐补/实习补贴明细、出勤日历） -->
+    <!-- 页面 2：月度总览（本月总额、基础/签到/餐补/实习补贴明细、支持补签的出勤日历） -->
     <main v-if="activePage === 'month'" style="display: grid; gap: 18px;">
       <section class="glass-card">
         <div class="section-head">
           <div>
             <div class="section-title">{{ bj.year }}年{{ bj.month }}月 收入总览</div>
-            <div class="hint">可随时切换回「今日实时」查看单日秒级跳动</div>
+            <div class="hint">本月前几日已自动补签 +20元/天，可在下方日历随时单日开关补签或请假</div>
           </div>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn btn-sm" @click="activePage = 'today'">查看今日日薪 →</button>
-            <button class="btn btn-primary btn-sm" @click="activePage = 'settings'">调整薪资与补贴</button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-sm" @click="activePage = 'today'">返回表盘日薪 →</button>
+            <button class="btn btn-primary btn-sm" @click="activePage = 'settings'">调整月薪与补贴</button>
           </div>
         </div>
 
-        <div class="big-money" style="margin-bottom: 18px;">
-          <span class="big-currency">¥</span>
-          <span class="big-number" style="font-size: clamp(36px, 5vw, 52px);">{{ formatFen(monthSummary.earnedNow) }}</span>
+        <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+          <span style="font-size: 24px; font-weight: 800; color: var(--accent);">¥</span>
+          <span style="font-family: monospace; font-size: clamp(36px, 5vw, 52px); font-weight: 800; color: var(--accent);">
+            {{ formatFen(monthSummary.earnedNow) }}
+          </span>
           <span class="hint">本月预计总收入：¥{{ formatFen(monthSummary.projectedTotal) }}</span>
         </div>
 
@@ -187,8 +184,8 @@
             <div class="kpi-val">¥{{ formatFen(monthSummary.baseEarnedNow) }}</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">工作日签到奖金（+20/天）</div>
-            <div class="kpi-val">¥{{ formatFen(monthSummary.totalCheckInBonus) }}</div>
+            <div class="kpi-label">工作日签到奖金累计</div>
+            <div class="kpi-val">¥{{ formatFen(monthSummary.earnedCheckInBonus) }}</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">餐补累计</div>
@@ -202,7 +199,7 @@
 
         <div class="grid-4" style="margin-top: 10px;">
           <div class="kpi-box">
-            <div class="kpi-label">当前等效日薪</div>
+            <div class="kpi-label">当前等效基础日薪</div>
             <div class="kpi-val">¥{{ formatFen(effectiveBaseDailyWage) }}/天</div>
           </div>
           <div class="kpi-box">
@@ -223,10 +220,13 @@
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">{{ bj.year }}年{{ bj.month }}月 出勤日历</div>
-            <div class="hint">点击任意日期切换：默认排班 → 强制上班 → 请假/休息</div>
+            <div class="section-title">{{ bj.year }}年{{ bj.month }}月 出勤与签到日历</div>
+            <div class="hint">点击格子切换上班/请假；点击格子内「✓+20 / +补签」可单独补签或取消当天签到</div>
           </div>
-          <button class="btn btn-sm" @click="clearOverrides">清除本月手动标记</button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-primary btn-sm" @click="backfillMonthCheckIns">一键补签本月前几日</button>
+            <button class="btn btn-sm" @click="clearOverrides">清除请假/加班标记</button>
+          </div>
         </div>
 
         <div class="calendar-grid">
@@ -243,25 +243,33 @@
               <span>{{ item.day }}{{ item.hasOverride ? '*' : '' }}</span>
               <span class="hint">{{ item.isWorkDay ? item.hours.toFixed(1) + 'h' : '休' }}</span>
             </div>
-            <div class="hint" style="font-size: 11px;">
-              {{ item.reason }}<span v-if="item.checkedIn" style="color: var(--accent);"> ✓+20</span>
-            </div>
-            <div style="font-size: 11px; font-weight: 700; color: var(--accent); font-family: monospace;">
-              {{ item.isWorkDay ? '¥' + formatFen(item.dayTotal) : '-' }}
+            <div class="hint" style="font-size: 11px;">{{ item.reason }}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+              <span style="font-size: 11px; font-weight: 700; color: var(--accent); font-family: monospace;">
+                {{ item.isWorkDay ? '¥' + formatFen(item.dayTotal) : '-' }}
+              </span>
+              <button
+                v-if="item.isWorkDay && !item.isFuture"
+                class="checkin-mini-btn"
+                :class="{ signed: item.checkedIn }"
+                @click.stop="toggleDayCheckIn(item.dateKey)"
+                :title="item.checkedIn ? '点击取消当天签到' : '点击补签当天+20元'"
+              >
+                {{ item.checkedIn ? '✓+20' : '+补签' }}
+              </button>
             </div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- 页面 3：皮肤与风格（24 种视觉风格 + 动漫壁纸自由选与轮播） -->
+    <!-- 页面 3：皮肤与风格（24 种风格 + 13 套宽屏高清动漫壁纸与清晰度调节） -->
     <main v-if="activePage === 'theme'" style="display: grid; gap: 18px;">
-      <!-- 24 种界面风格 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
             <div class="section-title">界面视觉风格（共 24 种风格）</div>
-            <div class="hint">一键切换科技风、自然风、极简白、暗夜黑、赛博霓虹等 24 种质感配色</div>
+            <div class="hint">一键切换科技风、自然风、极简白、暗夜黑、赛博霓虹、樱花粉等 24 种质感主题</div>
           </div>
           <span class="tag">当前：{{ currentStyle.name }}</span>
         </div>
@@ -278,18 +286,17 @@
             <span class="style-dot" :style="{ background: `linear-gradient(135deg, ${st.accent}, ${st.secondary})` }"></span>
             <div>
               <div style="font-size: 13px; font-weight: 700;">{{ st.name }}</div>
-              <div style="font-size: 10px; opacity: 0.75;">{{ st.tag }}</div>
+              <div style="font-size: 10px; opacity: 0.78;">{{ st.tag }}</div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 壁纸与轮播 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">动漫 / IP 壁纸与清晰度调节</div>
-            <div class="hint">点选主题套系后，下方可点选单张壁纸或开启多图轮播</div>
+            <div class="section-title">动漫 / 漫威高清壁纸与通透度调节</div>
+            <div class="hint">背景默认零暗幕直接嵌入，想更清透可直接调低下方卡片浓度</div>
           </div>
 
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
@@ -298,14 +305,14 @@
               自动轮播
             </label>
             <label class="hint" style="display: flex; align-items: center; gap: 6px;">
-              背景暗度 {{ Math.round((config.skinConfig.bgOverlayOpacity ?? 0.18) * 100) }}%
-              <input type="range" min="0" max="0.7" step="0.05" v-model.number="config.skinConfig.bgOverlayOpacity" @change="saveConfig" />
+              背景压暗 {{ Math.round((config.skinConfig.bgOverlayOpacity ?? 0) * 100) }}%
+              <input type="range" min="0" max="0.6" step="0.05" v-model.number="config.skinConfig.bgOverlayOpacity" @change="saveConfig" />
             </label>
             <label class="hint" style="display: flex; align-items: center; gap: 6px;">
-              卡片浓度 {{ Math.round((config.skinConfig.cardOpacity ?? 0.68) * 100) }}%
-              <input type="range" min="0.35" max="0.92" step="0.03" v-model.number="config.skinConfig.cardOpacity" @change="saveConfig" />
+              卡片浓度 {{ Math.round((config.skinConfig.cardOpacity ?? 0.44) * 100) }}%
+              <input type="range" min="0.20" max="0.88" step="0.02" v-model.number="config.skinConfig.cardOpacity" @change="saveConfig" />
             </label>
-            <button class="btn btn-sm" @click="nextWallpaper">下一张壁纸</button>
+            <button class="btn btn-sm" @click="nextWallpaper">换一张壁纸</button>
           </div>
         </div>
 
@@ -325,9 +332,8 @@
           </div>
         </div>
 
-        <!-- 当前套系下所有壁纸缩略图单选 -->
         <div v-if="currentWallpapers.length" style="margin-top: 16px;">
-          <div class="hint">点击直接固定使用「{{ currentSkin?.name }}」中的某一张壁纸：</div>
+          <div class="hint">点击固定选用「{{ currentSkin?.name }}」中的任意一张壁纸：</div>
           <div class="wp-preview-row">
             <div
               v-for="(wp, i) in currentWallpapers"
@@ -354,7 +360,6 @@
           </div>
         </div>
 
-        <!-- 日薪或月薪输入 -->
         <div v-if="config.payMode === 'daily'" class="form-grid" style="margin-bottom: 16px;">
           <div class="field">
             <label>基础日薪（元/天）</label>
@@ -392,8 +397,7 @@
           </div>
         </div>
 
-        <!-- 餐补与实习补贴 -->
-        <div class="section-title" style="font-size: 14px; margin: 14px 0 10px;">餐补、实习补贴与额外调整</div>
+        <div class="section-title" style="font-size: 14px; margin: 14px 0 10px;">餐补、实习补贴与签到奖励</div>
         <div class="form-grid">
           <div class="field">
             <label>餐补发放方式</label>
@@ -428,7 +432,6 @@
         </div>
       </section>
 
-      <!-- 大小周与每日上班时段 -->
       <section class="glass-card">
         <div class="section-head">
           <div class="section-title">大小周与上班时段设置</div>
@@ -478,19 +481,33 @@
         </div>
       </section>
     </main>
+
+    <!-- 右下角挣钱激励悬浮卡片 -->
+    <MotivationWidget
+      :today-earned="todayEarnedTotal"
+      :month-earned="monthSummary.earnedNow"
+      :custom-daily="config.customDailyIncentives || []"
+      :custom-monthly="config.customMonthlyIncentives || []"
+      @add-goal="onAddGoal"
+      @remove-goal="onRemoveGoal"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { UI_STYLES } from './styles24.js'
+import WeatherWidget from './components/WeatherWidget.vue'
+import SalaryClockDial from './components/SalaryClockDial.vue'
+import MotivationWidget from './components/MotivationWidget.vue'
 
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
-const LOCAL_STORAGE_KEY = 'salary_tracker_pro_v2'
+const LOCAL_STORAGE_KEY = 'salary_tracker_pro_v3'
 const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const displayOrder = [1, 2, 3, 4, 5, 6, 0]
 
-const activePage = ref('today') // today | month | theme | settings
+const activePage = ref('today')
+const pureWallpaperMode = ref(false)
 const loaded = ref(false)
 const backendAvailable = ref(false)
 const config = ref(null)
@@ -559,12 +576,12 @@ function diffWeeksBetweenMondays(keyA, keyB) {
   const [yb, mb, db] = keyB.split('-').map(Number)
   return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / (7 * 86400000))
 }
-function isBigWeek(y, m, d) {
-  if (!config.value) return false
-  if (config.value.bigSmallMode === 'every_sat') return true
-  if (config.value.bigSmallMode === 'disabled') return false
+function isBigWeekForConfig(cfg, y, m, d) {
+  if (!cfg) return false
+  if (cfg.bigSmallMode === 'every_sat') return true
+  if (cfg.bigSmallMode === 'disabled') return false
   const monday = getWeekMondayKey(y, m, d)
-  return Math.abs(diffWeeksBetweenMondays(config.value.bigWeekAnchorMonday, monday)) % 2 === 0
+  return Math.abs(diffWeeksBetweenMondays(cfg.bigWeekAnchorMonday, monday)) % 2 === 0
 }
 function parseTimeToMs(str) {
   if (!str || !str.includes(':')) return null
@@ -580,8 +597,7 @@ function getScheduleHours(wd) {
   return getTotalMs(raw) / 3600000
 }
 
-function getEffectiveSlotsForDate(y, m, d) {
-  const cfg = config.value
+function getEffectiveSlotsWithConfig(cfg, y, m, d) {
   if (!cfg) return { isWorkDay: false, slots: [], reason: '加载中' }
   const key = formatDateKey(y, m, d)
   const wd = getWeekdayOfDate(y, m, d)
@@ -594,7 +610,7 @@ function getEffectiveSlotsForDate(y, m, d) {
     return st !== null && en !== null && en > st
   })
 
-  if (wd === 6 && override !== 'work' && !isBigWeek(y, m, d)) {
+  if (wd === 6 && override !== 'work' && !isBigWeekForConfig(cfg, y, m, d)) {
     return { isWorkDay: false, slots: [], reason: '小周休息' }
   }
   if (override === 'work' && rawSlots.length === 0) {
@@ -610,6 +626,10 @@ function getEffectiveSlotsForDate(y, m, d) {
   return { isWorkDay: true, slots, reason: wd === 6 ? '大周周六' : (hrs > 7.6 ? '加班日' : '正常班') }
 }
 
+function getEffectiveSlotsForDate(y, m, d) {
+  return getEffectiveSlotsWithConfig(config.value, y, m, d)
+}
+
 const monthStandardWorkDays = computed(() => {
   if (!config.value) return 22
   const { year, month } = bj.value
@@ -622,7 +642,7 @@ const monthStandardWorkDays = computed(() => {
       const en = parseTimeToMs(s.end)
       return st !== null && en !== null && en > st
     })
-    if (wd === 6 && !isBigWeek(year, month, d)) continue
+    if (wd === 6 && !isBigWeekForConfig(config.value, year, month, d)) continue
     if (rawSlots.length > 0) count++
   }
   return Math.max(1, count)
@@ -663,10 +683,9 @@ function getDayBaseTargetWage(totalMs) {
 
 function getDateCheckInBonus(dateKey) {
   const rec = config.value?.checkInRecords?.[dateKey]
-  return rec && rec.checkedIn ? Number(rec.bonusAmount || 20) : 0
+  return rec && rec.checkedIn ? Number(rec.bonusAmount ?? config.value?.checkInBonus ?? 20) : 0
 }
 
-// 餐补与实习补贴分摊到每个工作日
 function getDailyMealAllowance() {
   const cfg = config.value
   if (!cfg) return 0
@@ -683,10 +702,7 @@ function getDailyInternSubsidy() {
   return cfg.internSubsidyMode === 'monthly' ? amt / monthStandardWorkDays.value : amt
 }
 
-const todayInfo = computed(() => {
-  const b = bj.value
-  return getEffectiveSlotsForDate(b.year, b.month, b.day)
-})
+const todayInfo = computed(() => getEffectiveSlotsForDate(bj.value.year, bj.value.month, bj.value.day))
 
 const todayProgress = computed(() => {
   const slots = todayInfo.value.slots
@@ -728,7 +744,6 @@ const todayProgress = computed(() => {
   return { elapsedMs, totalMs, inWorkNow, currentSlotIndex, nextEventMs, nextEventLabel, statusText }
 })
 
-// 秒表主显示与各时段倒计时
 const stopwatchHeadline = computed(() => {
   if (!todayInfo.value.isWorkDay) return '今天不用上班，好好休息'
   if (todayProgress.value.nextEventMs !== null) return todayProgress.value.nextEventLabel
@@ -743,8 +758,7 @@ const segmentCountdowns = computed(() => {
   const slots = todayInfo.value.slots
   const nowMs = nowMsOfDay.value
   return slots.map((s, idx) => {
-    const durMs = s.endMs - s.startMs
-    const durHrs = (durMs / 3600000).toFixed(1)
+    const durHrs = ((s.endMs - s.startMs) / 3600000).toFixed(1)
     let label = `第 ${idx + 1} 时段`
     if (s.startMs < 12 * 3600000) label = '上午班'
     else if (s.startMs < 18 * 3600000 + 60000) label = '下午班'
@@ -762,21 +776,11 @@ const segmentCountdowns = computed(() => {
       countdownText = `${formatDurationMs(s.startMs - nowMs, false)} 后开始`
     }
 
-    return {
-      label,
-      startStr: s.startStr,
-      endStr: s.endStr,
-      durationLabel: `${durHrs}小时`,
-      state,
-      countdownText
-    }
+    return { label, startStr: s.startStr, endStr: s.endStr, durationLabel: `${durHrs}小时`, state, countdownText }
   })
 })
 
-const todayBonus = computed(() => {
-  const b = bj.value
-  return getDateCheckInBonus(formatDateKey(b.year, b.month, b.day))
-})
+const todayBonus = computed(() => getDateCheckInBonus(formatDateKey(bj.value.year, bj.value.month, bj.value.day)))
 const todayBaseTargetWage = computed(() => (todayInfo.value.isWorkDay ? getDayBaseTargetWage(todayProgress.value.totalMs) : 0))
 const todayMealAllowance = computed(() => (todayInfo.value.isWorkDay ? getDailyMealAllowance() : 0))
 const todayInternSubsidy = computed(() => (todayInfo.value.isWorkDay ? getDailyInternSubsidy() : 0))
@@ -785,8 +789,17 @@ const todayTargetTotal = computed(() => {
   return todayBaseTargetWage.value + todayBonus.value + todayMealAllowance.value + todayInternSubsidy.value
 })
 const todayRatio = computed(() => (todayProgress.value.totalMs > 0 ? todayProgress.value.elapsedMs / todayProgress.value.totalMs : 0))
-const todayEarnedTotal = computed(() => todayTargetTotal.value * todayRatio.value)
-const perSecondRate = computed(() => (todayProgress.value.totalMs > 0 ? todayTargetTotal.value / (todayProgress.value.totalMs / 1000) : 0))
+
+// 签到即刻全额落袋：一点击签到，表盘金额与本月总额立刻直接 +20.00 元！
+const todayEarnedTotal = computed(() => {
+  if (!todayInfo.value.isWorkDay) return 0
+  return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) * todayRatio.value + todayBonus.value
+})
+
+const perSecondRate = computed(() => {
+  if (todayProgress.value.totalMs <= 0) return 0
+  return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) / (todayProgress.value.totalMs / 1000)
+})
 
 const monthSummary = computed(() => {
   const b = bj.value
@@ -794,10 +807,10 @@ const monthSummary = computed(() => {
   let completedBase = 0
   let completedMeal = 0
   let completedIntern = 0
+  let completedBonus = 0
   let completedDays = 0
   let completedMs = 0
   let projectedTotal = 0
-  let totalCheckInBonus = 0
   let todayOrdinal = 0
 
   const dailyMeal = getDailyMealAllowance()
@@ -812,11 +825,11 @@ const monthSummary = computed(() => {
 
     if (info.isWorkDay) {
       projectedTotal += dBase + dBonus + dailyMeal + dailyIntern
-      totalCheckInBonus += dBonus
     }
     if (d < b.day && info.isWorkDay) {
       completedDays++
       completedBase += dBase
+      completedBonus += dBonus
       completedMeal += dailyMeal
       completedIntern += dailyIntern
       completedMs += dMs
@@ -829,11 +842,10 @@ const monthSummary = computed(() => {
   const baseEarnedNow = completedBase + todayBaseTargetWage.value * ratio
   const mealEarnedNow = completedMeal + todayMealAllowance.value * ratio
   const internEarnedNow = completedIntern + todayInternSubsidy.value * ratio
-  const todayBonusEarned = todayBonus.value * ratio
-  const pastBonus = totalCheckInBonus - todayBonus.value
+  const earnedCheckInBonus = completedBonus + (todayInfo.value.isWorkDay ? todayBonus.value : 0)
   const adj = Number(config.value?.monthAdjustment || 0)
 
-  const earnedNow = baseEarnedNow + mealEarnedNow + internEarnedNow + pastBonus + todayBonusEarned + adj
+  const earnedNow = baseEarnedNow + mealEarnedNow + internEarnedNow + earnedCheckInBonus + adj
   const workedHoursNow = (completedMs + todayProgress.value.elapsedMs) / 3600000
 
   return {
@@ -844,13 +856,13 @@ const monthSummary = computed(() => {
     baseEarnedNow,
     mealEarnedNow,
     internEarnedNow,
-    totalCheckInBonus,
+    earnedCheckInBonus,
     workedHoursNow,
     todayOrdinal
   }
 })
 
-const thisWeekType = computed(() => isBigWeek(bj.value.year, bj.value.month, bj.value.day) ? 'big' : 'small')
+const thisWeekType = computed(() => isBigWeekForConfig(config.value, bj.value.year, bj.value.month, bj.value.day) ? 'big' : 'small')
 
 const calendarLeadingBlanks = computed(() => {
   const wd = getWeekdayOfDate(bj.value.year, bj.value.month, 1)
@@ -886,26 +898,27 @@ const calendarDays = computed(() => {
   return list
 })
 
-// 24 种风格 + 壁纸轮播
+// 24 种风格与壁纸
 const currentStyle = computed(() => UI_STYLES.find(s => s.id === config.value?.skinConfig?.styleId) || UI_STYLES[0])
 const currentSkin = computed(() => skins.value.find(s => s.id === config.value?.skinConfig?.skinId) || skins.value[0])
 const currentWallpapers = computed(() => currentSkin.value?.wallpapers || [])
 
 const themeCssVars = computed(() => {
   const st = currentStyle.value
+  const baseAlpha = config.value?.skinConfig?.cardOpacity ?? 0.44
   return {
     '--accent': st.accent,
     '--secondary': st.secondary,
     '--card-rgb': st.cardBg,
-    '--card-alpha': config.value?.skinConfig?.cardOpacity ?? 0.68,
+    '--card-alpha': st.isLight ? Math.max(0.58, baseAlpha) : baseAlpha,
     '--text': st.text,
     '--muted': st.muted,
     '--border': st.border,
     '--glow': st.glow,
     '--radius': st.radius,
-    '--soft-bg': st.isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.09)',
-    '--input-bg': st.isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.58)',
-    '--bg-overlay-alpha': config.value?.skinConfig?.bgOverlayOpacity ?? 0.18
+    '--soft-bg': st.isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)',
+    '--input-bg': st.isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.50)',
+    '--text-shadow': st.isLight ? 'none' : '0 1px 8px rgba(0, 0, 0, 0.45)'
   }
 })
 
@@ -955,10 +968,23 @@ function selectStyle(styleId) {
   saveConfig()
 }
 
-// 配置读写与双模式兼容
+function fillPastMonthCheckIns(cfg) {
+  const b = getBeijingParts(Date.now())
+  const bonus = Number(cfg.checkInBonus || 20)
+  for (let d = 1; d < b.day; d++) {
+    const info = getEffectiveSlotsWithConfig(cfg, b.year, b.month, d)
+    if (info.isWorkDay) {
+      const key = formatDateKey(b.year, b.month, d)
+      if (!cfg.checkInRecords[key]) {
+        cfg.checkInRecords[key] = { checkedIn: true, bonusAmount: bonus, checkInTime: `${key} 09:00:00` }
+      }
+    }
+  }
+}
+
 function createDefaultConfig() {
   const b = getBeijingParts(Date.now())
-  return {
+  const cfg = {
     payMode: 'daily',
     dailyWage: 170,
     dailyCalcRule: 'daily_fixed',
@@ -973,6 +999,11 @@ function createDefaultConfig() {
     internSubsidyMode: 'monthly',
     internSubsidyAmount: 0,
     checkInBonus: 20,
+    weatherCity: '北京',
+    weatherLat: 39.9042,
+    weatherLon: 116.4074,
+    customDailyIncentives: [],
+    customMonthlyIncentives: [],
     schedules: {
       1: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
       2: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }],
@@ -989,10 +1020,13 @@ function createDefaultConfig() {
       styleId: 'tech',
       carouselEnabled: true,
       carouselIntervalSec: 8,
-      cardOpacity: 0.68,
-      bgOverlayOpacity: 0.18
+      cardOpacity: 0.44,
+      bgOverlayOpacity: 0
     }
   }
+  // 自动为本月今天之前的历史工作日补齐签到金额（+20元/天）
+  fillPastMonthCheckIns(cfg)
+  return cfg
 }
 
 function loadLocalConfig() {
@@ -1104,24 +1138,74 @@ async function doCheckIn() {
   }
 }
 
+async function toggleDayCheckIn(dateKey) {
+  if (backendAvailable.value) {
+    const res = await fetch(`./api/checkin/toggle/${dateKey}`, { method: 'POST' })
+    const data = await res.json()
+    if (data.success) config.value = data.config
+  } else {
+    if (config.value.checkInRecords[dateKey]?.checkedIn) {
+      delete config.value.checkInRecords[dateKey]
+    } else {
+      config.value.checkInRecords[dateKey] = {
+        checkedIn: true,
+        bonusAmount: Number(config.value.checkInBonus || 20),
+        checkInTime: `${dateKey} 09:00:00`
+      }
+    }
+    saveLocalConfig()
+  }
+  checkedInToday.value = Boolean(config.value.checkInRecords?.[todayDateKey.value]?.checkedIn)
+}
+
+async function backfillMonthCheckIns() {
+  if (backendAvailable.value) {
+    const res = await fetch('./api/checkin/backfill', { method: 'POST' })
+    config.value = await res.json()
+  } else {
+    fillPastMonthCheckIns(config.value)
+    saveLocalConfig()
+  }
+}
+
 async function resetDefault() {
   if (backendAvailable.value) {
     const res = await fetch('./api/reset', { method: 'POST' })
     config.value = await res.json()
   } else {
-    const preserved = config.value.checkInRecords || {}
     config.value = createDefaultConfig()
-    config.value.checkInRecords = preserved
     saveLocalConfig()
   }
+  checkedInToday.value = Boolean(config.value.checkInRecords?.[todayDateKey.value]?.checkedIn)
   if (currentWallpapers.value.length) applyWallpaperUrl(currentWallpapers.value[0])
   restartCarousel()
 }
 
-function switchPayMode(mode) {
-  config.value.payMode = mode
+function onUpdateCity({ name, lat, lon }) {
+  config.value.weatherCity = name
+  config.value.weatherLat = lat
+  config.value.weatherLon = lon
   saveConfig()
 }
+
+function onAddGoal({ mode, item }) {
+  if (mode === 'daily') {
+    if (!config.value.customDailyIncentives) config.value.customDailyIncentives = []
+    config.value.customDailyIncentives.push(item)
+  } else {
+    if (!config.value.customMonthlyIncentives) config.value.customMonthlyIncentives = []
+    config.value.customMonthlyIncentives.push(item)
+  }
+  saveConfig()
+}
+
+function onRemoveGoal({ mode, index }) {
+  if (mode === 'daily') config.value.customDailyIncentives.splice(index, 1)
+  else config.value.customMonthlyIncentives.splice(index, 1)
+  saveConfig()
+}
+
+function switchPayMode(mode) { config.value.payMode = mode; saveConfig() }
 function onThisWeekTypeChange(val) {
   const b = bj.value
   const thisMonday = getWeekMondayKey(b.year, b.month, b.day)
@@ -1138,10 +1222,7 @@ function addSlot(wd) {
   config.value.schedules[wd].push({ start: '09:00', end: '18:00' })
   saveConfig()
 }
-function removeSlot(wd, idx) {
-  config.value.schedules[wd].splice(idx, 1)
-  saveConfig()
-}
+function removeSlot(wd, idx) { config.value.schedules[wd].splice(idx, 1); saveConfig() }
 function toggleDayOverride(item) {
   const cur = config.value.dayOverrides[item.dateKey]
   if (!cur) config.value.dayOverrides[item.dateKey] = item.isWorkDay ? 'off' : 'work'
@@ -1149,10 +1230,7 @@ function toggleDayOverride(item) {
   else delete config.value.dayOverrides[item.dateKey]
   saveConfig()
 }
-function clearOverrides() {
-  config.value.dayOverrides = {}
-  saveConfig()
-}
+function clearOverrides() { config.value.dayOverrides = {}; saveConfig() }
 
 watch(
   () => [config.value?.skinConfig?.carouselEnabled, config.value?.skinConfig?.carouselIntervalSec],

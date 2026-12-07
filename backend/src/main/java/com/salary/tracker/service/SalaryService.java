@@ -51,8 +51,8 @@ public class SalaryService {
 
     public synchronized SalaryConfig updateConfig(SalaryConfig incoming) {
         ensureDefaults(incoming);
-        // 保留服务端记录的签到数据，避免前端旧状态误覆盖（除非明确传了）
-        if (incoming.getCheckInRecords() == null || incoming.getCheckInRecords().isEmpty()) {
+        // 允许前端传入完整的 checkInRecords（含单日补签或取消签到），仅当为 null 时保留服务端记录
+        if (incoming.getCheckInRecords() == null) {
             incoming.setCheckInRecords(config.getCheckInRecords());
         }
         this.config = incoming;
@@ -61,9 +61,52 @@ public class SalaryService {
     }
 
     public synchronized SalaryConfig resetDefault() {
-        Map<String, CheckInRecord> preservedCheckIns = config != null ? config.getCheckInRecords() : new HashMap<>();
         config = createDefaultConfig();
-        config.setCheckInRecords(preservedCheckIns);
+        save();
+        return config;
+    }
+
+    public synchronized Map<String, Object> toggleCheckInDate(String dateKey) {
+        LocalDate target = LocalDate.parse(dateKey, DATE_FMT);
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (!isWorkDay(target, config)) {
+            result.put("success", false);
+            result.put("message", "休息日无法签到");
+            result.put("config", config);
+            return result;
+        }
+        CheckInRecord existing = config.getCheckInRecords().get(dateKey);
+        if (existing != null && existing.isCheckedIn()) {
+            config.getCheckInRecords().remove(dateKey);
+            save();
+            result.put("success", true);
+            result.put("checkedIn", false);
+            result.put("config", config);
+            return result;
+        }
+        double bonus = config.getCheckInBonus() > 0 ? config.getCheckInBonus() : 20.0;
+        CheckInRecord rec = new CheckInRecord(true, bonus, dateKey + " 09:00:00");
+        config.getCheckInRecords().put(dateKey, rec);
+        save();
+        result.put("success", true);
+        result.put("checkedIn", true);
+        result.put("config", config);
+        return result;
+    }
+
+    public synchronized SalaryConfig backfillMonthCheckIns() {
+        ZonedDateTime nowBj = ZonedDateTime.now(BEIJING_ZONE);
+        LocalDate today = nowBj.toLocalDate();
+        LocalDate first = today.withDayOfMonth(1);
+        double bonus = config.getCheckInBonus() > 0 ? config.getCheckInBonus() : 20.0;
+        for (LocalDate d = first; d.isBefore(today); d = d.plusDays(1)) {
+            if (isWorkDay(d, config)) {
+                String k = d.format(DATE_FMT);
+                if (!config.getCheckInRecords().containsKey(k)) {
+                    config.getCheckInRecords().put(k, new CheckInRecord(true, bonus, k + " 09:00:00"));
+                }
+            }
+        }
         save();
         return config;
     }
@@ -204,6 +247,15 @@ public class SalaryService {
         map.put(6, SalaryConfig.copySlots(satSevenHours));
         map.put(0, new ArrayList<>());
         c.setSchedules(map);
+
+        // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
+        LocalDate firstDay = today.withDayOfMonth(1);
+        for (LocalDate d = firstDay; d.isBefore(today); d = d.plusDays(1)) {
+            if (isWorkDay(d, c)) {
+                String key = d.format(DATE_FMT);
+                c.getCheckInRecords().put(key, new CheckInRecord(true, c.getCheckInBonus(), key + " 09:00:00"));
+            }
+        }
         return c;
     }
 
@@ -216,6 +268,13 @@ public class SalaryService {
         if (cfg.getDayOverrides() == null) cfg.setDayOverrides(new HashMap<>());
         if (cfg.getCheckInRecords() == null) cfg.setCheckInRecords(new HashMap<>());
         if (cfg.getSkinConfig() == null) cfg.setSkinConfig(new SalaryConfig.SkinConfig());
+        if (cfg.getCustomDailyIncentives() == null) cfg.setCustomDailyIncentives(new ArrayList<>());
+        if (cfg.getCustomMonthlyIncentives() == null) cfg.setCustomMonthlyIncentives(new ArrayList<>());
+        if (cfg.getWeatherCity() == null || cfg.getWeatherCity().isBlank()) {
+            cfg.setWeatherCity("北京");
+            cfg.setWeatherLat(39.9042);
+            cfg.setWeatherLon(116.4074);
+        }
         if (cfg.getCheckInBonus() <= 0) cfg.setCheckInBonus(20.0);
     }
 

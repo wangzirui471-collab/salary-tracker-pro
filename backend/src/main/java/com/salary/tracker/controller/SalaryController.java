@@ -36,6 +36,16 @@ public class SalaryController {
         return salaryService.checkInToday();
     }
 
+    @PostMapping("/checkin/toggle/{dateKey}")
+    public Map<String, Object> toggleCheckInDate(@PathVariable String dateKey) {
+        return salaryService.toggleCheckInDate(dateKey);
+    }
+
+    @PostMapping("/checkin/backfill")
+    public SalaryConfig backfillMonthCheckIns() {
+        return salaryService.backfillMonthCheckIns();
+    }
+
     @PostMapping("/reset")
     public SalaryConfig resetDefault() {
         return salaryService.resetDefault();
