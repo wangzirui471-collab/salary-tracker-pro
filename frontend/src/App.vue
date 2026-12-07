@@ -40,6 +40,7 @@
 
   <!-- 纯享壁纸模式：只留极小悬浮数字与恢复按钮，全屏欣赏高清壁纸 -->
   <div v-if="pureWallpaperMode && loaded" class="glass-card pure-wallpaper-bar" :style="themeCssVars">
+    <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
     <span style="font-family: monospace; font-weight: 800; color: var(--accent);">今日 ¥{{ formatFen(todayEarnedTotal) }}</span>
     <span class="hint">·</span>
     <span class="hint">{{ stopwatchHeadline }} {{ stopwatchDigits }}</span>
@@ -50,7 +51,9 @@
   <!-- 工作日首次进入自动弹出的签到窗口 -->
   <div v-if="showCheckInModal" class="modal-mask" @click.self="showCheckInModal = false">
     <div class="modal-box" :style="themeCssVars">
-      <div class="brand-icon" style="width: 60px; height: 60px; margin: 0 auto; font-size: 28px;">¥</div>
+      <div style="margin: 0 auto;">
+        <BrandLogo :size="68" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" />
+      </div>
       <h2 style="font-size: 20px;">工作日打卡签到领奖金</h2>
       <p class="hint">今天是工作日（{{ todayDateKey }}），签到后今日金额立即直接增加：</p>
       <div style="font-size: 36px; font-weight: 800; color: var(--accent); font-family: monospace;">
@@ -70,7 +73,7 @@
     <header class="glass-card navbar">
       <div class="nav-left">
         <div class="brand-badge">
-          <div class="brand-icon">¥</div>
+          <BrandLogo :size="40" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" />
           <div>
             <div style="font-size: 15px; font-weight: 800;">实时工资看板</div>
             <div class="hint">{{ currentStyle.name }} · {{ currentSkin?.name }}</div>
@@ -292,7 +295,13 @@
             <div class="section-title">界面视觉风格（共 24 种风格）</div>
             <div class="hint">一键切换科技风、自然风、极简白、暗夜黑、赛博霓虹、樱花粉等 24 种质感主题</div>
           </div>
-          <span class="tag">当前：{{ currentStyle.name }}</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <a href="./logo.svg" download="salary-tracker-logo.svg" class="btn btn-sm" style="text-decoration: none;">
+              <BrandLogo :size="16" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
+              下载专属标志
+            </a>
+            <span class="tag">当前：{{ currentStyle.name }}</span>
+          </div>
         </div>
 
         <div class="style-grid">
@@ -598,6 +607,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { UI_STYLES } from './styles24.js'
 import { listLocalWallpapers, saveLocalWallpaperFile, deleteLocalWallpaper } from './utils/customWallpapers.js'
+import BrandLogo from './components/BrandLogo.vue'
 import WeatherWidget from './components/WeatherWidget.vue'
 import SalaryClockDial from './components/SalaryClockDial.vue'
 import OffWorkClockDial from './components/OffWorkClockDial.vue'
