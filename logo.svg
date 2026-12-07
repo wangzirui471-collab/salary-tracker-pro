@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="52%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#092338" />
+    </linearGradient>
+    <linearGradient id="glassShine" x1="20" y1="10" x2="90" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="arcGrad" x1="64" y1="20" x2="20" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#fbbf24" />
+    </linearGradient>
+    <linearGradient id="yenGrad" x1="64" y1="36" x2="64" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="50%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 超椭圆深空蓝紫基底与冰晶高光描边 -->
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#bgGrad)" />
+  <rect x="7" y="7" width="114" height="114" rx="29" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" />
+  <path d="M36 7 H92 C108 7 121 20 121 36 V44 C92 56 42 56 7 42 V36 C7 20 20 7 36 7 Z" fill="url(#glassShine)" />
+
+  <!-- 时钟外环轨道与四个主方向刻度点 -->
+  <circle cx="64" cy="64" r="42" stroke="#ffffff" stroke-opacity="0.14" stroke-width="6.5" />
+  <circle cx="64" cy="14" r="2.2" fill="#94a3b8" fill-opacity="0.7" />
+  <circle cx="114" cy="64" r="2.2" fill="#94a3b8" fill-opacity="0.7" />
+  <circle cx="64" cy="114" r="2.2" fill="#94a3b8" fill-opacity="0.7" />
+  <circle cx="14" cy="64" r="2.2" fill="#94a3b8" fill-opacity="0.7" />
+
+  <!-- 从12点顺时针延伸约270°的蓝绿金渐变进度弧 -->
+  <circle
+    cx="64"
+    cy="64"
+    r="42"
+    stroke="url(#arcGrad)"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-dasharray="198 264"
+    transform="rotate(-90 64 64)"
+    filter="url(#softGlow)"
+  />
+
+  <!-- 进度末端带柔光晕的时间圆珠 -->
+  <circle cx="22" cy="64" r="6" fill="#fbbf24" fill-opacity="0.38" />
+  <circle cx="22" cy="64" r="4" fill="#ffffff" stroke="#fbbf24" stroke-width="2" />
+
+  <!-- 中央圆润现代“¥”财富符号 -->
+  <g filter="url(#softGlow)">
+    <path d="M47 40 L64 60 L81 40" stroke="url(#yenGrad)" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M64 59 V91" stroke="url(#yenGrad)" stroke-width="7.8" stroke-linecap="round" />
+    <path d="M48 64 H80" stroke="url(#yenGrad)" stroke-width="7" stroke-linecap="round" />
+    <path d="M50 76 H78" stroke="url(#yenGrad)" stroke-width="7" stroke-linecap="round" />
+  </g>
+
+  <!-- 右上角四角希望星芒 -->
+  <path
+    d="M95 21 L97.6 28.4 L105 31 L97.6 33.6 L95 41 L92.4 33.6 L85 31 L92.4 28.4 Z"
+    fill="#fef3c7"
+    filter="url(#softGlow)"
+  />
+</svg>
