@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 @Service
 public class SkinService {
 
-    private static final String WALLPAPER_VERSION = "?v=7";
+    private static final String WALLPAPER_VERSION = "?v=8";
     private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)(?=\\.[^.]+$)");
 
     public static class SkinInfo {
@@ -88,8 +88,8 @@ public class SkinService {
         list.add(buildSkin("global_space", "星际穿越与极光星空", "全球经典", "global", "#a78bfa", "#38bdf8", "深邃宇宙", List.of("global_space")));
         list.add(buildSkin("global_cyber_art", "赛博雨夜与浮世绘极简", "全球经典", "global", "#f43f5e", "#22d3ee", "艺术美学", List.of("global_cyber_art")));
         list.add(buildSkin("maltese", "线条小狗", "治愈萌宠", "cute", "#fbbf24", "#f472b6", "软萌日常", List.of("maltese")));
-        list.add(buildSkin("gugugaga", "咕咕嘎嘎", "二次元热梗", "cute", "#38bdf8", "#818cf8", "企鹅高松灯", List.of("gugugaga")));
-        list.add(buildSkin("naiwa", "奶蛙", "治愈萌物", "cute", "#4ade80", "#facc15", "可爱萌蛙", List.of("naiwa")));
+        list.add(buildSkin("gugugaga", "咕咕嘎嘎", "热门萌梗", "cute", "#facc15", "#65a30d", "丧萌黄怪", List.of("gugugaga")));
+        list.add(buildSkin("naiwa", "奶娃与咕咕嘎嘎", "治愈同框", "cute", "#fb923c", "#facc15", "干饭搭子", List.of("naiwa")));
 
         return list;
     }

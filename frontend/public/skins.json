@@ -504,30 +504,31 @@
     {
         "id":  "gugugaga",
         "name":  "咕咕嘎嘎",
-        "category":  "二次元热梗",
+        "category":  "热门萌梗",
         "group":  "cute",
-        "accentColor":  "#38bdf8",
-        "secondaryColor":  "#818cf8",
-        "badgeText":  "企鹅高松灯",
+        "accentColor":  "#facc15",
+        "secondaryColor":  "#65a30d",
+        "badgeText":  "丧萌黄怪",
         "wallpapers":  [
-                           "wallpapers/gugugaga/bg_1.jpg?v=7",
-                           "wallpapers/gugugaga/bg_2.jpg?v=7",
-                           "wallpapers/gugugaga/bg_3.jpg?v=7",
-                           "wallpapers/gugugaga/bg_4.jpg?v=7"
+                           "wallpapers/gugugaga/bg_1.jpg?v=8",
+                           "wallpapers/gugugaga/bg_2.jpg?v=8",
+                           "wallpapers/gugugaga/bg_3.jpg?v=8",
+                           "wallpapers/gugugaga/bg_4.jpg?v=8"
                        ]
     },
     {
         "id":  "naiwa",
-        "name":  "奶蛙",
-        "category":  "治愈萌物",
+        "name":  "奶娃与咕咕嘎嘎",
+        "category":  "治愈同框",
         "group":  "cute",
-        "accentColor":  "#4ade80",
+        "accentColor":  "#fb923c",
         "secondaryColor":  "#facc15",
-        "badgeText":  "可爱萌蛙",
+        "badgeText":  "干饭搭子",
         "wallpapers":  [
-                           "wallpapers/naiwa/bg_1.jpg?v=7",
-                           "wallpapers/naiwa/bg_2.jpg?v=7",
-                           "wallpapers/naiwa/bg_3.jpg?v=7"
+                           "wallpapers/naiwa/bg_1.jpg?v=8",
+                           "wallpapers/naiwa/bg_2.jpg?v=8",
+                           "wallpapers/naiwa/bg_3.jpg?v=8",
+                           "wallpapers/naiwa/bg_4.jpg?v=8"
                        ]
     }
 ]
