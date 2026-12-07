@@ -67,7 +67,7 @@ body {
 }
 
 .app-shell.is-desktop-mode {
-  padding-top: 106px;
+  padding-top: 112px;
 }
 
 /* 液态通透毛玻璃卡片：清晰透出背后壁纸，同时文字锐利易读 */
@@ -231,6 +231,79 @@ body {
   opacity: 1;
 }
 
+/* 桌面壁纸纯净模式正上方半透明精致悬浮导航条 */
+.desktop-floating-nav {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 43;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  opacity: 0.78;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
+  max-width: calc(100vw - 36px);
+}
+
+.desktop-floating-nav:hover {
+  opacity: 1;
+}
+
+.desktop-nav-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-shadow: none;
+}
+
+.desktop-nav-btn:hover {
+  color: var(--text);
+  background: var(--soft-bg);
+}
+
+.desktop-nav-btn.active {
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.desktop-nav-collapse {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--soft-bg);
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  margin-left: 2px;
+  text-shadow: none;
+}
+
+.desktop-nav-collapse:hover {
+  color: var(--text);
+}
+
+.winapp-control-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--accent);
+  background: var(--soft-bg);
+}
+
 /* 桌面壁纸纯净模式右上角轻量天气与时间胶囊 */
 .desktop-mini-top-right {
   position: fixed;
@@ -261,6 +334,18 @@ body {
   gap: 4px;
 }
 
+@media (max-width: 1180px) {
+  /* 窄屏时把悬浮导航优雅放到左下角（避开右下角激励小窗和顶部左右胶囊） */
+  .desktop-floating-nav {
+    top: auto;
+    bottom: 18px;
+    left: 18px;
+    transform: none;
+    max-width: calc(100vw - 385px);
+    overflow-x: auto;
+  }
+}
+
 @media (max-width: 768px) {
   .desktop-guide-steps {
     grid-template-columns: 1fr;
@@ -268,6 +353,12 @@ body {
   .desktop-mini-top-right {
     position: static;
     margin-bottom: 10px;
+  }
+  .desktop-floating-nav {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    bottom: 12px;
   }
 }
 

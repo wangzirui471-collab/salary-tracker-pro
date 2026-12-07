@@ -68,7 +68,7 @@
     </div>
   </div>
 
-  <!-- 桌面壁纸纯净模式（隐藏顶部大菜单栏，保留双表盘、激励与右上角极简天气时钟胶囊） -->
+  <!-- 桌面壁纸纯净模式（保留半透明精致页面导航条、双表盘、激励与右上角极简天气时钟胶囊） -->
   <template v-if="desktopMode && loaded && !pureWallpaperMode">
     <div
       class="glass-card desktop-hover-tools"
@@ -76,13 +76,42 @@
       :style="themeCssVars"
     >
       <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
-      <button class="btn btn-sm" @click="toggleLayoutEdit">
-        {{ layoutEditMode ? '✓ 锁定布局' : '调整表盘' }}
-      </button>
-      <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">恢复默认</button>
+      <template v-if="activePage === 'today'">
+        <button class="btn btn-sm" @click="toggleLayoutEdit">
+          {{ layoutEditMode ? '✓ 锁定布局' : '调整表盘' }}
+        </button>
+        <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">恢复默认</button>
+      </template>
       <button class="btn btn-sm" @click="nextWallpaper">换壁纸</button>
-      <button class="btn btn-primary btn-sm" @click="exitDesktopMode">显示完整菜单</button>
+      <button
+        v-if="isWinAppMode"
+        class="btn btn-sm"
+        @click="sendWinAppCommand('setWindowMode', winAppStatus.windowMode === 'normal_window' ? 'desktop_interactive' : 'normal_window')"
+        title="在嵌入桌面底层与独立标准窗口之间切换"
+      >
+        {{ winAppStatus.windowMode === 'normal_window' ? '贴回桌面' : '独立窗口' }}
+      </button>
+      <button class="btn btn-primary btn-sm" @click="exitDesktopMode">完整顶部栏</button>
     </div>
+
+    <nav
+      class="glass-card desktop-floating-nav"
+      :class="{ collapsed: desktopNavCollapsed }"
+      :style="themeCssVars"
+      aria-label="桌面纯净模式页面导航栏"
+    >
+      <template v-if="!desktopNavCollapsed">
+        <button class="desktop-nav-btn" :class="{ active: activePage === 'today' }" @click="switchPage('today')">今日实时</button>
+        <button class="desktop-nav-btn" :class="{ active: activePage === 'month' }" @click="switchPage('month')">月度总览</button>
+        <button class="desktop-nav-btn" :class="{ active: activePage === 'finance' }" @click="switchPage('finance')">算账与计划</button>
+        <button class="desktop-nav-btn" :class="{ active: activePage === 'theme' }" @click="switchPage('theme')">皮肤与风格</button>
+        <button class="desktop-nav-btn" :class="{ active: activePage === 'settings' }" @click="switchPage('settings')">工资与设置</button>
+        <button class="desktop-nav-collapse" @click="desktopNavCollapsed = true" title="收起导航条">▴</button>
+      </template>
+      <button v-else class="desktop-nav-btn active" @click="desktopNavCollapsed = false" title="展开页面导航条">
+        🧭 导航菜单 ▾
+      </button>
+    </nav>
 
     <div class="glass-card desktop-mini-top-right" :style="themeCssVars">
       <WeatherWidget
@@ -117,11 +146,11 @@
         </div>
 
         <nav class="nav-tabs">
-          <button class="nav-tab" :class="{ active: activePage === 'today' }" @click="activePage = 'today'">今日实时</button>
-          <button class="nav-tab" :class="{ active: activePage === 'month' }" @click="activePage = 'month'">月度总览</button>
-          <button class="nav-tab" :class="{ active: activePage === 'finance' }" @click="activePage = 'finance'">算账与计划</button>
-          <button class="nav-tab" :class="{ active: activePage === 'theme' }" @click="activePage = 'theme'">皮肤与风格</button>
-          <button class="nav-tab" :class="{ active: activePage === 'settings' }" @click="activePage = 'settings'">工资与设置</button>
+          <button class="nav-tab" :class="{ active: activePage === 'today' }" @click="switchPage('today')">今日实时</button>
+          <button class="nav-tab" :class="{ active: activePage === 'month' }" @click="switchPage('month')">月度总览</button>
+          <button class="nav-tab" :class="{ active: activePage === 'finance' }" @click="switchPage('finance')">算账与计划</button>
+          <button class="nav-tab" :class="{ active: activePage === 'theme' }" @click="switchPage('theme')">皮肤与风格</button>
+          <button class="nav-tab" :class="{ active: activePage === 'settings' }" @click="switchPage('settings')">工资与设置</button>
         </nav>
       </div>
 
@@ -212,8 +241,8 @@
           :beijing-ms="bj.ms"
           :accent-color="currentStyle.accent"
           :secondary-color="currentStyle.secondary"
-          @go-settings="activePage = 'settings'"
-          @go-month="activePage = 'month'"
+          @go-settings="switchPage('settings')"
+          @go-month="switchPage('month')"
         />
       </DraggableResizableBox>
 
@@ -533,33 +562,66 @@
         </div>
       </section>
 
-      <!-- 嵌入 Windows 电脑桌面指引 -->
+      <!-- 嵌入 Windows 电脑桌面指引与桌面客户端联动控制 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
             <div class="section-title">🖥️ 把实时工资看板直接嵌入 Windows 电脑桌面</div>
-            <div class="hint">无需任何复杂配置，配合免费动态壁纸软件就能把两个表盘和壁纸直接放在桌面图标背后</div>
+            <div class="hint">无需额外壁纸软件，使用本机桌面小软件即可一键贴进桌面底层、融合底部任务栏小条并保留导航切换</div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn btn-primary btn-sm" @click="copyDesktopUrl">
               {{ desktopUrlCopied ? '✓ 已复制桌面网址' : '📋 复制桌面纯净模式网址' }}
             </button>
-            <button class="btn btn-sm" @click="enterDesktopMode">🖥️ 立即预览桌面模式</button>
+            <button v-if="!desktopMode" class="btn btn-sm" @click="enterDesktopMode">🖥️ 立即预览桌面模式</button>
+          </div>
+        </div>
+
+        <div v-if="isWinAppMode" class="winapp-control-panel">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 700;">✨ 桌面客户端联动控制（已连接本机桌面程序）</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.windowMode === 'desktop_interactive' }"
+                @click="sendWinAppCommand('setWindowMode', 'desktop_interactive')"
+              >桌面可交互底层</button>
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.windowMode === 'wallpaper_layer' }"
+                @click="sendWinAppCommand('setWindowMode', 'wallpaper_layer')"
+              >纯壁纸最底层</button>
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.windowMode === 'normal_window' }"
+                @click="sendWinAppCommand('setWindowMode', 'normal_window')"
+              >独立标准窗口</button>
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.showTaskbarWidget }"
+                @click="sendWinAppCommand('toggleTaskbarWidget', !winAppStatus.showTaskbarWidget)"
+              >{{ winAppStatus.showTaskbarWidget ? '✓ 底部任务栏小条已开启' : '开启任务栏小条' }}</button>
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.autoStart }"
+                @click="sendWinAppCommand('toggleAutoStart', !winAppStatus.autoStart)"
+              >{{ winAppStatus.autoStart ? '✓ 开机自启已开启' : '开启开机自启' }}</button>
+            </div>
           </div>
         </div>
 
         <div class="desktop-guide-steps">
           <div class="desktop-guide-step">
-            <strong>第 1 步：安装动态壁纸软件</strong>
-            <span class="hint">在微软应用商店免费下载 <b>Lively Wallpaper</b>（开源免费），或者使用 Steam 上的 <b>Wallpaper Engine</b>。</span>
+            <strong>方式一：双击桌面专属小软件</strong>
+            <span class="hint">直接双击桌面上的「实时工资看板」快捷方式，即可免第三方软件贴进桌面最底层、显示底部任务栏实时金额与下班倒计时，并右键托盘随时切换形态。</span>
           </div>
           <div class="desktop-guide-step">
-            <strong>第 2 步：选择“添加网址壁纸”</strong>
-            <span class="hint">在软件里点击「添加壁纸 → 输入 URL」，粘贴上方复制好的「桌面纯净模式网址」。</span>
+            <strong>方式二：配合动态壁纸软件</strong>
+            <span class="hint">也支持在免费开源的 <b>Lively Wallpaper</b> 或 <b>Wallpaper Engine</b> 中选择“添加网址壁纸”，粘贴本页提供的「桌面纯净模式网址」。</span>
           </div>
           <div class="desktop-guide-step">
-            <strong>第 3 步：直接摆在桌面畅享</strong>
-            <span class="hint">打开壁纸交互开关后，还能直接在电脑桌面上点按「调整表盘」自由拖放两块表盘的位置与大小！</span>
+            <strong>自由导航与拖动表盘</strong>
+            <span class="hint">嵌入桌面后，顶部正中保留半透明悬浮导航条可直达 5 大功能页，点击「调整表盘」还能自由拖动两块表盘的位置与大小。</span>
           </div>
         </div>
       </section>
@@ -735,6 +797,13 @@ const displayOrder = [1, 2, 3, 4, 5, 6, 0]
 const activePage = ref('today')
 const pureWallpaperMode = ref(false)
 const desktopMode = ref(false)
+const desktopNavCollapsed = ref(false)
+const isWinAppMode = ref(false)
+const winAppStatus = ref({
+  windowMode: 'desktop_interactive',
+  showTaskbarWidget: true,
+  autoStart: false
+})
 const layoutEditMode = ref(false)
 const desktopUrlCopied = ref(false)
 const salaryBoxRef = ref(null)
@@ -769,6 +838,7 @@ const layerBUrl = ref('')
 
 let rafId = null
 let carouselTimer = null
+let telemetryTimer = null
 
 function pad2(n) { return String(n).padStart(2, '0') }
 function pad3(n) { return String(n).padStart(3, '0') }
@@ -1314,6 +1384,12 @@ function toggleSound() {
   saveConfig()
 }
 
+function switchPage(page) {
+  activePage.value = page
+  if (page !== 'today') layoutEditMode.value = false
+  if (desktopMode.value) window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 function toggleLayoutEdit() {
   layoutEditMode.value = !layoutEditMode.value
 }
@@ -1352,6 +1428,41 @@ function enterDesktopMode() {
 
 function exitDesktopMode() {
   desktopMode.value = false
+}
+
+function sendWinAppCommand(action, value) {
+  const bridge = window.chrome?.webview
+  if (!bridge || typeof bridge.postMessage !== 'function') return
+  try {
+    if (action === 'setWindowMode') winAppStatus.value.windowMode = String(value)
+    if (action === 'toggleTaskbarWidget') winAppStatus.value.showTaskbarWidget = Boolean(value)
+    if (action === 'toggleAutoStart') winAppStatus.value.autoStart = Boolean(value)
+    bridge.postMessage(JSON.stringify({ type: 'cmd', action, value }))
+  } catch {}
+}
+
+function pushWinAppTelemetry() {
+  const bridge = window.chrome?.webview
+  if (!bridge || typeof bridge.postMessage !== 'function' || !loaded.value) return
+  try {
+    bridge.postMessage(JSON.stringify({
+      type: 'telemetry',
+      todayEarned: Number(todayEarnedTotal.value || 0),
+      todayTarget: Number(todayTargetTotal.value || 0),
+      monthEarned: Number(monthSummary.value?.earnedNow || 0),
+      statusText: todayProgress.value.statusText,
+      countdownLabel: stopwatchHeadline.value,
+      countdownDigits: stopwatchDigits.value,
+      progressPct: Math.round((todayRatio.value || 0) * 1000) / 10,
+      checkedIn: checkedInToday.value,
+      isWorkDay: todayInfo.value.isWorkDay,
+      activePage: activePage.value,
+      accentColor: currentStyle.value?.accent || '#38bdf8',
+      secondaryColor: currentStyle.value?.secondary || '#6366f1',
+      isLight: Boolean(currentStyle.value?.isLight),
+      skinName: currentSkin.value?.name || ''
+    }))
+  } catch {}
 }
 
 async function copyDesktopUrl() {
@@ -1681,17 +1792,37 @@ onMounted(() => {
     desktopMode.value = true
     activePage.value = 'today'
   }
+  if (params.get('client') === 'winapp' || Boolean(window.chrome?.webview)) {
+    isWinAppMode.value = true
+  }
+  window.__salaryDesktopAction = (action, payload) => {
+    if (action === 'navigate' && payload) switchPage(String(payload))
+    else if (action === 'nextWallpaper') nextWallpaper()
+    else if (action === 'toggleLayoutEdit') {
+      switchPage('today')
+      layoutEditMode.value = !layoutEditMode.value
+    } else if (action === 'resetLayout') {
+      resetDialLayout()
+    } else if (action === 'openCheckIn') {
+      showCheckInModal.value = true
+    } else if (action === 'syncClientState' && payload && typeof payload === 'object') {
+      winAppStatus.value = { ...winAppStatus.value, ...payload }
+    }
+  }
   fetchInitData()
   const loop = () => {
     nowUtcMs.value = Date.now()
     rafId = requestAnimationFrame(loop)
   }
   rafId = requestAnimationFrame(loop)
+  telemetryTimer = setInterval(pushWinAppTelemetry, 500)
 })
 
 onUnmounted(() => {
   if (rafId) cancelAnimationFrame(rafId)
   if (carouselTimer) clearInterval(carouselTimer)
   if (toastTimer) clearTimeout(toastTimer)
+  if (telemetryTimer) clearInterval(telemetryTimer)
+  delete window.__salaryDesktopAction
 })
 </script>

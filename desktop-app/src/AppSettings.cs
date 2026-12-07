@@ -1,0 +1,135 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace SalaryTrackerDesktop
+{
+    public sealed class AppSettings
+    {
+        public const string ModeDesktopInteractive = "desktop_interactive";
+        public const string ModeWallpaperLayer = "wallpaper_layer";
+        public const string ModeNormalWindow = "normal_window";
+        private const string AutoStartRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string AutoStartValueName = "SalaryTrackerProDesktop";
+
+        public string WindowMode { get; set; }
+        public bool ShowTaskbarWidget { get; set; }
+        public int TaskbarCustomX { get; set; }
+        public bool PreferLocalBackend { get; set; }
+
+        public AppSettings()
+        {
+            WindowMode = ModeDesktopInteractive;
+            ShowTaskbarWidget = true;
+            TaskbarCustomX = -1;
+            PreferLocalBackend = true;
+        }
+
+        public static string GetDataDirectory()
+        {
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(localApp, "SalaryTrackerDesktop");
+        }
+
+        public static string GetSettingsFilePath()
+        {
+            return Path.Combine(GetDataDirectory(), "app-settings.json");
+        }
+
+        public static AppSettings Load()
+        {
+            try
+            {
+                string path = GetSettingsFilePath();
+                if (!File.Exists(path))
+                {
+                    return new AppSettings();
+                }
+                string json = File.ReadAllText(path, Encoding.UTF8);
+                JavaScriptSerializer serializer = new JavaScriptSerializer();
+                AppSettings loaded = serializer.Deserialize<AppSettings>(json);
+                if (loaded == null)
+                {
+                    return new AppSettings();
+                }
+                if (string.IsNullOrEmpty(loaded.WindowMode) ||
+                    (loaded.WindowMode != ModeDesktopInteractive &&
+                     loaded.WindowMode != ModeWallpaperLayer &&
+                     loaded.WindowMode != ModeNormalWindow))
+                {
+                    loaded.WindowMode = ModeDesktopInteractive;
+                }
+                return loaded;
+            }
+            catch
+            {
+                return new AppSettings();
+            }
+        }
+
+        public void Save()
+        {
+            try
+            {
+                string dir = GetDataDirectory();
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                JavaScriptSerializer serializer = new JavaScriptSerializer();
+                string json = serializer.Serialize(this);
+                File.WriteAllText(GetSettingsFilePath(), json, Encoding.UTF8);
+            }
+            catch
+            {
+            }
+        }
+
+        public static bool IsAutoStartEnabled()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(AutoStartRegKey, false))
+                {
+                    if (key == null) return false;
+                    object val = key.GetValue(AutoStartValueName);
+                    return val != null && !string.IsNullOrEmpty(val.ToString());
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool SetAutoStart(bool enabled, string exePath)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(AutoStartRegKey))
+                {
+                    if (key == null) return false;
+                    if (enabled)
+                    {
+                        string quoted = string.Format("\"{0}\"", exePath);
+                        key.SetValue(AutoStartValueName, quoted, RegistryValueKind.String);
+                    }
+                    else
+                    {
+                        if (key.GetValue(AutoStartValueName) != null)
+                        {
+                            key.DeleteValue(AutoStartValueName, false);
+                        }
+                    }
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+}

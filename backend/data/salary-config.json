@@ -1,0 +1,174 @@
+{
+  "payMode" : "daily",
+  "dailyWage" : 170.0,
+  "dailyCalcRule" : "daily_fixed",
+  "monthlySalary" : 5500.0,
+  "monthlyCalcRule" : "actual_workdays",
+  "customMonthDays" : 22.0,
+  "bigSmallMode" : "enabled",
+  "bigWeekAnchorMonday" : "2026-12-07",
+  "monthAdjustment" : 0.0,
+  "mealAllowanceMode" : "daily",
+  "mealAllowanceAmount" : 0.0,
+  "internSubsidyMode" : "monthly",
+  "internSubsidyAmount" : 0.0,
+  "checkInBonus" : 20.0,
+  "schedules" : {
+    "0" : [ ],
+    "1" : [ {
+      "start" : "09:00",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    }, {
+      "start" : "19:00",
+      "end" : "20:30"
+    } ],
+    "2" : [ {
+      "start" : "09:00",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    } ],
+    "3" : [ {
+      "start" : "09:00",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    }, {
+      "start" : "19:00",
+      "end" : "20:30"
+    } ],
+    "4" : [ {
+      "start" : "09:00",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    }, {
+      "start" : "19:00",
+      "end" : "20:30"
+    } ],
+    "5" : [ {
+      "start" : "09:00",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    } ],
+    "6" : [ {
+      "start" : "09:30",
+      "end" : "11:50"
+    }, {
+      "start" : "13:20",
+      "end" : "18:00"
+    } ]
+  },
+  "dayOverrides" : { },
+  "checkInRecords" : {
+    "2026-12-03" : {
+      "checkedIn" : true,
+      "bonusAmount" : 20.0,
+      "checkInTime" : "2026-12-03 09:00:00"
+    },
+    "2026-12-04" : {
+      "checkedIn" : true,
+      "bonusAmount" : 20.0,
+      "checkInTime" : "2026-12-04 09:00:00"
+    },
+    "2026-12-01" : {
+      "checkedIn" : true,
+      "bonusAmount" : 20.0,
+      "checkInTime" : "2026-12-01 09:00:00"
+    },
+    "2026-12-02" : {
+      "checkedIn" : true,
+      "bonusAmount" : 20.0,
+      "checkInTime" : "2026-12-02 09:00:00"
+    }
+  },
+  "skinConfig" : {
+    "skinId" : "maltese",
+    "styleId" : "tech",
+    "carouselEnabled" : true,
+    "carouselIntervalSec" : 8,
+    "cardOpacity" : 0.44,
+    "bgOverlayOpacity" : 0.0
+  },
+  "weatherCity" : "北京",
+  "weatherLat" : 39.9042,
+  "weatherLon" : 116.4074,
+  "customDailyIncentives" : [ ],
+  "customMonthlyIncentives" : [ ],
+  "budgetConfig" : {
+    "useLiveIncome" : true,
+    "manualMonthlyIncome" : 7000.0,
+    "targetMonthlySaving" : 2500.0,
+    "expenses" : [ {
+      "id" : "exp_rent",
+      "name" : "房租住宿",
+      "icon" : "\uD83C\uDFE0",
+      "amount" : 2000.0,
+      "color" : "#38bdf8"
+    }, {
+      "id" : "exp_traffic",
+      "name" : "交通出行",
+      "icon" : "\uD83D\uDE87",
+      "amount" : 500.0,
+      "color" : "#a78bfa"
+    }, {
+      "id" : "exp_life",
+      "name" : "日常餐饮生活费",
+      "icon" : "\uD83C\uDF5C",
+      "amount" : 2000.0,
+      "color" : "#fb923c"
+    }, {
+      "id" : "exp_other",
+      "name" : "休闲购物备用",
+      "icon" : "\uD83D\uDECD️",
+      "amount" : 0.0,
+      "color" : "#f472b6"
+    } ]
+  },
+  "monthlyLedgers" : [ ],
+  "savingsPlans" : [ {
+    "id" : "plan_eu",
+    "name" : "攒够 1w 去欧洲旅游",
+    "icon" : "✈️",
+    "targetAmount" : 10000.0,
+    "savedAmount" : 2500.0,
+    "celebrated" : false
+  }, {
+    "id" : "plan_eye",
+    "name" : "做近视激光手术摘掉眼镜",
+    "icon" : "\uD83D\uDC53",
+    "targetAmount" : 15000.0,
+    "savedAmount" : 1500.0,
+    "celebrated" : false
+  }, {
+    "id" : "plan_trip",
+    "name" : "国内治愈海边短途旅游",
+    "icon" : "\uD83D\uDE84",
+    "targetAmount" : 2000.0,
+    "savedAmount" : 800.0,
+    "celebrated" : false
+  } ],
+  "customWallpaperUrls" : [ ],
+  "soundEnabled" : true,
+  "dialLayout" : {
+    "customPositioned" : false,
+    "salaryDial" : {
+      "leftPct" : 4.0,
+      "topPct" : 14.0,
+      "scale" : 1.0
+    },
+    "offWorkDial" : {
+      "leftPct" : 66.0,
+      "topPct" : 14.0,
+      "scale" : 1.0
+    }
+  }
+}

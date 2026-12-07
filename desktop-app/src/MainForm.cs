@@ -1,0 +1,493 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace SalaryTrackerDesktop
+{
+    public sealed class MainForm : Form
+    {
+        private readonly AppSettings _settings;
+        private readonly BackendLauncher _backendLauncher;
+        private readonly WebView2 _webView;
+        private readonly NotifyIcon _trayIcon;
+        private readonly ContextMenuStrip _menu;
+        private readonly TaskbarWidgetForm _taskbarWidget;
+        private readonly JavaScriptSerializer _json;
+
+        private ToolStripMenuItem _miToggleFront;
+        private ToolStripMenuItem _miModeInteractive;
+        private ToolStripMenuItem _miModeWallpaper;
+        private ToolStripMenuItem _miModeNormal;
+        private ToolStripMenuItem _miTaskbarWidget;
+        private ToolStripMenuItem _miAutoStart;
+
+        private bool _isTemporarilyRaised;
+        private bool _exitingExplicitly;
+        private bool _webReady;
+        private string _startUrl;
+
+        public MainForm(AppSettings settings)
+        {
+            _settings = settings;
+            _backendLauncher = new BackendLauncher();
+            _json = new JavaScriptSerializer();
+
+            Text = "实时工资看板";
+            BackColor = Color.FromArgb(11, 17, 32);
+            Icon = AppIconHelper.CreateManagedAppIcon(48);
+
+            _menu = BuildContextMenu();
+            _taskbarWidget = new TaskbarWidgetForm(_menu, _settings.TaskbarCustomX, _settings.ShowTaskbarWidget);
+            _taskbarWidget.ToggleMainRequested += OnToggleFrontRequested;
+            _taskbarWidget.CustomPositionCommitted += OnTaskbarCustomXCommitted;
+
+            _trayIcon = new NotifyIcon();
+            _trayIcon.Icon = AppIconHelper.CreateManagedAppIcon(32);
+            _trayIcon.Text = "实时工资看板（加载中...）";
+            _trayIcon.ContextMenuStrip = _menu;
+            _trayIcon.Visible = true;
+            _trayIcon.MouseClick += OnTrayMouseClick;
+
+            _webView = new WebView2();
+            _webView.Dock = DockStyle.Fill;
+            _webView.DefaultBackgroundColor = Color.FromArgb(11, 17, 32);
+            Controls.Add(_webView);
+
+            RefreshMenuChecks();
+        }
+
+        private ContextMenuStrip BuildContextMenu()
+        {
+            ContextMenuStrip menu = new ContextMenuStrip();
+
+            _miToggleFront = new ToolStripMenuItem("🖥️ 呼出看板到最前", null, OnToggleFrontRequested);
+            menu.Items.Add(_miToggleFront);
+            menu.Items.Add(new ToolStripSeparator());
+
+            ToolStripMenuItem modeRoot = new ToolStripMenuItem("🧩 桌面嵌入形态");
+            _miModeInteractive = new ToolStripMenuItem("桌面可交互底层（推荐：直接点导航/拖表盘）", null, delegate { SwitchWindowMode(AppSettings.ModeDesktopInteractive); });
+            _miModeWallpaper = new ToolStripMenuItem("纯壁纸最底层（放在桌面图标后面）", null, delegate { SwitchWindowMode(AppSettings.ModeWallpaperLayer); });
+            _miModeNormal = new ToolStripMenuItem("独立标准窗口（常规窗口）", null, delegate { SwitchWindowMode(AppSettings.ModeNormalWindow); });
+            modeRoot.DropDownItems.Add(_miModeInteractive);
+            modeRoot.DropDownItems.Add(_miModeWallpaper);
+            modeRoot.DropDownItems.Add(_miModeNormal);
+            menu.Items.Add(modeRoot);
+
+            ToolStripMenuItem pageRoot = new ToolStripMenuItem("🧭 打开指定页面");
+            pageRoot.DropDownItems.Add(new ToolStripMenuItem("今日实时双表盘", null, delegate { NavigateWebPage("today"); }));
+            pageRoot.DropDownItems.Add(new ToolStripMenuItem("月度工资总览", null, delegate { NavigateWebPage("month"); }));
+            pageRoot.DropDownItems.Add(new ToolStripMenuItem("算账与攒钱计划", null, delegate { NavigateWebPage("finance"); }));
+            pageRoot.DropDownItems.Add(new ToolStripMenuItem("皮肤与 24 种风格", null, delegate { NavigateWebPage("theme"); }));
+            pageRoot.DropDownItems.Add(new ToolStripMenuItem("工资与排班设置", null, delegate { NavigateWebPage("settings"); }));
+            menu.Items.Add(pageRoot);
+
+            menu.Items.Add(new ToolStripMenuItem("📐 调整表盘位置与大小", null, delegate { CallWebAction("toggleLayoutEdit", null, true); }));
+            menu.Items.Add(new ToolStripMenuItem("🎨 换下一张壁纸", null, delegate { CallWebAction("nextWallpaper", null, false); }));
+            menu.Items.Add(new ToolStripMenuItem("☀️ 打开今日签到 (+20元)", null, delegate { CallWebAction("openCheckIn", null, true); }));
+            menu.Items.Add(new ToolStripSeparator());
+
+            _miTaskbarWidget = new ToolStripMenuItem("📊 显示底部任务栏实时小条", null, OnToggleTaskbarWidget);
+            menu.Items.Add(_miTaskbarWidget);
+            menu.Items.Add(new ToolStripMenuItem("↔️ 任务栏小条复位到右侧", null, OnResetTaskbarWidgetPos));
+            _miAutoStart = new ToolStripMenuItem("🚀 开机自动启动", null, OnToggleAutoStart);
+            menu.Items.Add(_miAutoStart);
+            menu.Items.Add(new ToolStripSeparator());
+
+            menu.Items.Add(new ToolStripMenuItem("🔄 刷新看板网页", null, delegate { ReloadWebPage(); }));
+            menu.Items.Add(new ToolStripMenuItem("❌ 退出桌面看板", null, delegate { ExitApplication(); }));
+            return menu;
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            ApplyConfiguredWindowMode();
+            _taskbarWidget.Show();
+            _taskbarWidget.SetEnabledVisible(_settings.ShowTaskbarWidget);
+            InitializeWebViewAndBackendAsync();
+        }
+
+        private async void InitializeWebViewAndBackendAsync()
+        {
+            try
+            {
+                string userData = Path.Combine(AppSettings.GetDataDirectory(), "WebView2Data");
+                if (!Directory.Exists(userData))
+                {
+                    Directory.CreateDirectory(userData);
+                }
+
+                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, userData);
+                await _webView.EnsureCoreWebView2Async(env);
+
+                _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+                _webView.CoreWebView2.NavigationCompleted += OnWebNavigationCompleted;
+
+                _startUrl = _backendLauncher.ResolveStartUrl(_settings.PreferLocalBackend, true);
+                _trayIcon.Text = string.Format("实时工资看板 · {0}", _backendLauncher.LastBackendModeText);
+                _webView.CoreWebView2.Navigate(_startUrl);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    string.Format("初始化内置浏览器内核失败：{0}\n请确认系统已安装 Microsoft Edge WebView2 运行时。", ex.Message),
+                    "实时工资看板", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void OnWebNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
+        {
+            _webReady = e.IsSuccess;
+            if (_webReady)
+            {
+                SyncClientStateToWeb();
+            }
+        }
+
+        private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                string raw = e.TryGetWebMessageAsString();
+                if (string.IsNullOrEmpty(raw)) return;
+                Dictionary<string, object> msg = _json.DeserializeObject(raw) as Dictionary<string, object>;
+                if (msg == null || !msg.ContainsKey("type")) return;
+                string type = Convert.ToString(msg["type"]);
+
+                if (type == "telemetry")
+                {
+                    TelemetrySnapshot snap = new TelemetrySnapshot();
+                    snap.TodayEarned = GetDouble(msg, "todayEarned", 0);
+                    snap.TodayTarget = GetDouble(msg, "todayTarget", 0);
+                    snap.MonthEarned = GetDouble(msg, "monthEarned", 0);
+                    snap.StatusText = GetString(msg, "statusText", "实时统计");
+                    snap.CountdownLabel = GetString(msg, "countdownLabel", "");
+                    snap.CountdownDigits = GetString(msg, "countdownDigits", "--:--:--");
+                    snap.ProgressPct = GetDouble(msg, "progressPct", 0);
+                    snap.CheckedIn = GetBool(msg, "checkedIn", false);
+                    snap.IsWorkDay = GetBool(msg, "isWorkDay", true);
+                    snap.ActivePage = GetString(msg, "activePage", "today");
+                    snap.AccentColor = GetString(msg, "accentColor", "#38bdf8");
+                    snap.SecondaryColor = GetString(msg, "secondaryColor", "#6366f1");
+                    snap.IsLight = GetBool(msg, "isLight", false);
+                    snap.SkinName = GetString(msg, "skinName", "");
+
+                    _taskbarWidget.UpdateTelemetry(snap);
+
+                    string trayText = string.Format("今日 ¥{0:F2} | 本月 ¥{1:F0}\n{2} {3}",
+                        snap.TodayEarned, snap.MonthEarned, snap.StatusText, snap.CountdownDigits);
+                    if (trayText.Length > 63)
+                    {
+                        trayText = trayText.Substring(0, 63);
+                    }
+                    _trayIcon.Text = trayText;
+                }
+                else if (type == "cmd")
+                {
+                    string action = GetString(msg, "action", "");
+                    object value = msg.ContainsKey("value") ? msg["value"] : null;
+                    HandleWebCommand(action, value);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void HandleWebCommand(string action, object value)
+        {
+            if (action == "setWindowMode" && value != null)
+            {
+                SwitchWindowMode(Convert.ToString(value));
+            }
+            else if (action == "toggleTaskbarWidget")
+            {
+                bool on = value != null ? Convert.ToBoolean(value) : !_settings.ShowTaskbarWidget;
+                _settings.ShowTaskbarWidget = on;
+                _settings.Save();
+                _taskbarWidget.SetEnabledVisible(on);
+                RefreshMenuChecks();
+                SyncClientStateToWeb();
+            }
+            else if (action == "toggleAutoStart")
+            {
+                bool on = value != null ? Convert.ToBoolean(value) : !AppSettings.IsAutoStartEnabled();
+                AppSettings.SetAutoStart(on, Application.ExecutablePath);
+                RefreshMenuChecks();
+                SyncClientStateToWeb();
+            }
+        }
+
+        private void SyncClientStateToWeb()
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            try
+            {
+                Dictionary<string, object> payload = new Dictionary<string, object>();
+                payload["windowMode"] = _settings.WindowMode;
+                payload["showTaskbarWidget"] = _settings.ShowTaskbarWidget;
+                payload["autoStart"] = AppSettings.IsAutoStartEnabled();
+                string jsonStr = _json.Serialize(payload);
+                string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('syncClientState', {0});", jsonStr);
+                _webView.CoreWebView2.ExecuteScriptAsync(script);
+            }
+            catch
+            {
+            }
+        }
+
+        private void CallWebAction(string action, string arg, bool bringFrontIfNeeded)
+        {
+            if (bringFrontIfNeeded && _settings.WindowMode != AppSettings.ModeNormalWindow && !_isTemporarilyRaised)
+            {
+                _isTemporarilyRaised = true;
+                DesktopEmbedder.BringTemporarilyToFront(this);
+                RefreshMenuChecks();
+            }
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            try
+            {
+                string argJs = arg == null ? "null" : _json.Serialize(arg);
+                string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction({0}, {1});",
+                    _json.Serialize(action), argJs);
+                _webView.CoreWebView2.ExecuteScriptAsync(script);
+            }
+            catch
+            {
+            }
+        }
+
+        private void NavigateWebPage(string page)
+        {
+            CallWebAction("navigate", page, true);
+        }
+
+        private void ReloadWebPage()
+        {
+            if (_webView != null && _webView.CoreWebView2 != null)
+            {
+                _webView.CoreWebView2.Reload();
+            }
+        }
+
+        public void SwitchWindowMode(string mode)
+        {
+            if (mode != AppSettings.ModeDesktopInteractive &&
+                mode != AppSettings.ModeWallpaperLayer &&
+                mode != AppSettings.ModeNormalWindow)
+            {
+                mode = AppSettings.ModeDesktopInteractive;
+            }
+            _settings.WindowMode = mode;
+            _settings.Save();
+            _isTemporarilyRaised = false;
+            ApplyConfiguredWindowMode();
+            RefreshMenuChecks();
+            SyncClientStateToWeb();
+        }
+
+        private void ApplyConfiguredWindowMode()
+        {
+            if (_settings.WindowMode == AppSettings.ModeWallpaperLayer)
+            {
+                bool ok = DesktopEmbedder.ApplyWallpaperLayerMode(this);
+                if (!ok)
+                {
+                    _settings.WindowMode = AppSettings.ModeDesktopInteractive;
+                    _settings.Save();
+                    DesktopEmbedder.ApplyInteractiveDesktopMode(this);
+                }
+            }
+            else if (_settings.WindowMode == AppSettings.ModeNormalWindow)
+            {
+                DesktopEmbedder.ApplyNormalWindowMode(this);
+            }
+            else
+            {
+                DesktopEmbedder.ApplyInteractiveDesktopMode(this);
+            }
+        }
+
+        private void OnTrayMouseClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                OnToggleFrontRequested(sender, EventArgs.Empty);
+            }
+        }
+
+        private void OnToggleFrontRequested(object sender, EventArgs e)
+        {
+            if (_settings.WindowMode == AppSettings.ModeNormalWindow)
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                return;
+            }
+
+            if (_isTemporarilyRaised)
+            {
+                _isTemporarilyRaised = false;
+                ApplyConfiguredWindowMode();
+            }
+            else
+            {
+                _isTemporarilyRaised = true;
+                DesktopEmbedder.BringTemporarilyToFront(this);
+            }
+            RefreshMenuChecks();
+        }
+
+        private void OnToggleTaskbarWidget(object sender, EventArgs e)
+        {
+            _settings.ShowTaskbarWidget = !_settings.ShowTaskbarWidget;
+            _settings.Save();
+            _taskbarWidget.SetEnabledVisible(_settings.ShowTaskbarWidget);
+            RefreshMenuChecks();
+            SyncClientStateToWeb();
+        }
+
+        private void OnResetTaskbarWidgetPos(object sender, EventArgs e)
+        {
+            _settings.TaskbarCustomX = -1;
+            _settings.Save();
+            _taskbarWidget.SetCustomX(-1);
+        }
+
+        private void OnTaskbarCustomXCommitted(int x)
+        {
+            _settings.TaskbarCustomX = x;
+            _settings.Save();
+        }
+
+        private void OnToggleAutoStart(object sender, EventArgs e)
+        {
+            bool target = !AppSettings.IsAutoStartEnabled();
+            AppSettings.SetAutoStart(target, Application.ExecutablePath);
+            RefreshMenuChecks();
+            SyncClientStateToWeb();
+        }
+
+        private void RefreshMenuChecks()
+        {
+            _miModeInteractive.Checked = _settings.WindowMode == AppSettings.ModeDesktopInteractive;
+            _miModeWallpaper.Checked = _settings.WindowMode == AppSettings.ModeWallpaperLayer;
+            _miModeNormal.Checked = _settings.WindowMode == AppSettings.ModeNormalWindow;
+            _miTaskbarWidget.Checked = _settings.ShowTaskbarWidget;
+            _miAutoStart.Checked = AppSettings.IsAutoStartEnabled();
+
+            if (_settings.WindowMode == AppSettings.ModeNormalWindow)
+            {
+                _miToggleFront.Text = "🖥️ 显示主看板窗口";
+            }
+            else
+            {
+                _miToggleFront.Text = _isTemporarilyRaised ? "📌 贴回电脑桌面底层" : "🖥️ 呼出看板到最前";
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == DesktopEmbedder.WM_WINDOWPOSCHANGING &&
+                _settings.WindowMode == AppSettings.ModeDesktopInteractive &&
+                !_isTemporarilyRaised)
+            {
+                DesktopEmbedder.WINDOWPOS wp = (DesktopEmbedder.WINDOWPOS)System.Runtime.InteropServices.Marshal.PtrToStructure(
+                    m.LParam, typeof(DesktopEmbedder.WINDOWPOS));
+                wp.hwndInsertAfter = DesktopEmbedder.HWND_BOTTOM;
+                wp.flags &= ~DesktopEmbedder.SWP_NOZORDER;
+                System.Runtime.InteropServices.Marshal.StructureToPtr(wp, m.LParam, true);
+            }
+            else if (m.Msg == DesktopEmbedder.WM_SYSCOMMAND &&
+                     (m.WParam.ToInt32() & 0xFFF0) == DesktopEmbedder.SC_MINIMIZE &&
+                     _settings.WindowMode == AppSettings.ModeDesktopInteractive &&
+                     !_isTemporarilyRaised)
+            {
+                // 在桌面贴片底层模式下防止被一键最小化消失，贴回最底部继续充当桌面壁纸
+                if (IsHandleCreated)
+                {
+                    DesktopEmbedder.SetWindowPos(Handle, DesktopEmbedder.HWND_BOTTOM, 0, 0, 0, 0,
+                        DesktopEmbedder.SWP_NOMOVE | DesktopEmbedder.SWP_NOSIZE | DesktopEmbedder.SWP_NOACTIVATE);
+                }
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!_exitingExplicitly && e.CloseReason == CloseReason.UserClosing)
+            {
+                // 点击独立窗口关闭按钮时，自动缩回桌面可交互底层或隐藏到托盘，避免误关
+                e.Cancel = true;
+                SwitchWindowMode(AppSettings.ModeDesktopInteractive);
+                return;
+            }
+            base.OnFormClosing(e);
+        }
+
+        public void ExitApplication()
+        {
+            _exitingExplicitly = true;
+            try
+            {
+                DesktopEmbedder.DetachFromDesktop(this);
+            }
+            catch
+            {
+            }
+            try
+            {
+                if (_taskbarWidget != null && !_taskbarWidget.IsDisposed)
+                {
+                    _taskbarWidget.Close();
+                    _taskbarWidget.Dispose();
+                }
+            }
+            catch
+            {
+            }
+            try
+            {
+                if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                    _trayIcon.Dispose();
+                }
+            }
+            catch
+            {
+            }
+            _backendLauncher.ShutdownOwnedBackend();
+            Application.Exit();
+        }
+
+        private static double GetDouble(Dictionary<string, object> d, string k, double defVal)
+        {
+            if (!d.ContainsKey(k) || d[k] == null) return defVal;
+            double v;
+            return double.TryParse(Convert.ToString(d[k]), out v) ? v : defVal;
+        }
+
+        private static bool GetBool(Dictionary<string, object> d, string k, bool defVal)
+        {
+            if (!d.ContainsKey(k) || d[k] == null) return defVal;
+            bool v;
+            return bool.TryParse(Convert.ToString(d[k]), out v) ? v : defVal;
+        }
+
+        private static string GetString(Dictionary<string, object> d, string k, string defVal)
+        {
+            if (!d.ContainsKey(k) || d[k] == null) return defVal;
+            return Convert.ToString(d[k]);
+        }
+    }
+}
