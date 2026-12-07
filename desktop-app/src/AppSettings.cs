@@ -8,6 +8,7 @@ namespace SalaryTrackerDesktop
 {
     public sealed class AppSettings
     {
+        public const int CurrentSettingsVersion = 2;
         public const string ModeDesktopInteractive = "desktop_interactive";
         public const string ModeWallpaperLayer = "wallpaper_layer";
         public const string ModeNormalWindow = "normal_window";
@@ -23,10 +24,18 @@ namespace SalaryTrackerDesktop
         public AppSettings()
         {
             WindowMode = ModeWallpaperLayer;
-            SettingsVersion = 2;
+            SettingsVersion = 0;
             ShowTaskbarWidget = true;
             TaskbarCustomX = -1;
             PreferLocalBackend = true;
+        }
+
+        public static AppSettings CreateDefault()
+        {
+            AppSettings s = new AppSettings();
+            s.WindowMode = ModeWallpaperLayer;
+            s.SettingsVersion = CurrentSettingsVersion;
+            return s;
         }
 
         public static string GetDataDirectory()
@@ -47,14 +56,14 @@ namespace SalaryTrackerDesktop
                 string path = GetSettingsFilePath();
                 if (!File.Exists(path))
                 {
-                    return new AppSettings();
+                    return CreateDefault();
                 }
                 string json = File.ReadAllText(path, Encoding.UTF8);
                 JavaScriptSerializer serializer = new JavaScriptSerializer();
                 AppSettings loaded = serializer.Deserialize<AppSettings>(json);
                 if (loaded == null)
                 {
-                    return new AppSettings();
+                    return CreateDefault();
                 }
                 if (string.IsNullOrEmpty(loaded.WindowMode) ||
                     (loaded.WindowMode != ModeDesktopInteractive &&
@@ -63,17 +72,17 @@ namespace SalaryTrackerDesktop
                 {
                     loaded.WindowMode = ModeWallpaperLayer;
                 }
-                if (loaded.SettingsVersion < 2)
+                if (loaded.SettingsVersion < CurrentSettingsVersion)
                 {
                     loaded.WindowMode = ModeWallpaperLayer;
-                    loaded.SettingsVersion = 2;
+                    loaded.SettingsVersion = CurrentSettingsVersion;
                     loaded.Save();
                 }
                 return loaded;
             }
             catch
             {
-                return new AppSettings();
+                return CreateDefault();
             }
         }
 
