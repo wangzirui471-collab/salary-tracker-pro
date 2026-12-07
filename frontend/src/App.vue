@@ -958,7 +958,7 @@ async function fetchInitData() {
     }
   } catch {
     backendAvailable.value = false
-    const skinsRes = await fetch('./skins.json')
+    const skinsRes = await fetch('./skins.json?t=' + Date.now())
     skins.value = await skinsRes.json()
     config.value = loadLocalConfig()
     const b = getBeijingParts(Date.now())
