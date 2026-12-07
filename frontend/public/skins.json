@@ -36,8 +36,8 @@
     "badgeText": "企鹅高松灯",
     "wallpapers": [
       "wallpapers/gugugaga/bg_1.jpg",
-      "wallpapers/gugugaga/bg_2.jpg",
-      "wallpapers/gugugaga/bg_3.jpg",
+      "wallpapers/gugugaga/bg_2.png",
+      "wallpapers/gugugaga/bg_3.png",
       "wallpapers/gugugaga/bg_4.jpg"
     ]
   },
@@ -76,9 +76,9 @@
     "secondaryColor": "#facc15",
     "badgeText": "丑萌顶流",
     "wallpapers": [
-      "wallpapers/naiwa/bg_1.jpg",
-      "wallpapers/naiwa/bg_2.jpg",
-      "wallpapers/naiwa/bg_3.jpg",
+      "wallpapers/naiwa/bg_1.png",
+      "wallpapers/naiwa/bg_2.png",
+      "wallpapers/naiwa/bg_3.png",
       "wallpapers/naiwa/bg_4.png"
     ]
   },
@@ -109,16 +109,16 @@
       "wallpapers/avengers_ironman/bg_3.jpg",
       "wallpapers/avengers_strange/bg_1.jpg",
       "wallpapers/avengers_strange/bg_2.jpg",
-      "wallpapers/avengers_strange/bg_3.jpg",
+      "wallpapers/avengers_strange/bg_3.png",
       "wallpapers/avengers_hulk/bg_1.jpg",
       "wallpapers/avengers_hulk/bg_2.jpg",
       "wallpapers/avengers_hulk/bg_3.jpg",
       "wallpapers/avengers_rocket/bg_1.jpg",
       "wallpapers/avengers_rocket/bg_2.jpg",
       "wallpapers/avengers_rocket/bg_3.jpg",
-      "wallpapers/avengers_thanos/bg_1.jpg",
+      "wallpapers/avengers_thanos/bg_1.png",
       "wallpapers/avengers_thanos/bg_2.png",
-      "wallpapers/avengers_thanos/bg_3.png"
+      "wallpapers/avengers_thanos/bg_3.jpg"
     ]
   },
   {
@@ -129,9 +129,9 @@
     "secondaryColor": "#fbbf24",
     "badgeText": "无限手套",
     "wallpapers": [
-      "wallpapers/avengers_thanos/bg_1.jpg",
+      "wallpapers/avengers_thanos/bg_1.png",
       "wallpapers/avengers_thanos/bg_2.png",
-      "wallpapers/avengers_thanos/bg_3.png"
+      "wallpapers/avengers_thanos/bg_3.jpg"
     ]
   },
   {
@@ -170,7 +170,7 @@
     "wallpapers": [
       "wallpapers/avengers_strange/bg_1.jpg",
       "wallpapers/avengers_strange/bg_2.jpg",
-      "wallpapers/avengers_strange/bg_3.jpg"
+      "wallpapers/avengers_strange/bg_3.png"
     ]
   },
   {

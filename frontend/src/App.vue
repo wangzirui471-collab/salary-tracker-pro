@@ -275,7 +275,7 @@
           <div class="field">
             <label>月薪折算日薪算法</label>
             <select class="input" v-model="config.monthlyCalcRule" @change="saveConfig">
-              <option value="actual_workdays">按本月实际工作日平摊（月薪 ÷ {{ monthSummary.totalWorkDays }}天）</option>
+              <option value="actual_workdays">按本月标准工作日平摊（月薪 ÷ {{ monthStandardWorkDays }}天）</option>
               <option value="legal_2175">按法定平均计薪天数（月薪 ÷ 21.75天）</option>
               <option value="custom_days">按自定义月计薪天数折算</option>
             </select>
@@ -610,7 +610,26 @@ function getEffectiveSlotsForDate(y, m, d) {
   }
 }
 
-// 计算本月排班总工作日，供月薪平摊使用
+// 计算本月标准排班工作日（不含临时请假/加班覆盖，用于月薪模式折算日薪分母）
+const monthStandardWorkDays = computed(() => {
+  if (!config.value) return 22
+  const { year, month } = bj.value
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  let count = 0
+  for (let d = 1; d <= daysInMonth; d++) {
+    const wd = getWeekdayOfDate(year, month, d)
+    const rawSlots = (config.value.schedules?.[wd] || []).filter(s => {
+      const st = parseTimeToMs(s.start)
+      const en = parseTimeToMs(s.end)
+      return st !== null && en !== null && en > st
+    })
+    if (wd === 6 && !isBigWeek(year, month, d)) continue
+    if (rawSlots.length > 0) count++
+  }
+  return Math.max(1, count)
+})
+
+// 计算本月实际出勤工作日（含日历手动请假/加班覆盖，用于出勤天数展示）
 const monthTotalWorkDays = computed(() => {
   if (!config.value) return 22
   const { year, month } = bj.value
@@ -619,7 +638,7 @@ const monthTotalWorkDays = computed(() => {
   for (let d = 1; d <= daysInMonth; d++) {
     if (getEffectiveSlotsForDate(year, month, d).isWorkDay) count++
   }
-  return Math.max(1, count)
+  return Math.max(0, count)
 })
 
 // 等效基础日薪（不含当天签到+20）
@@ -630,7 +649,7 @@ const effectiveBaseDailyWage = computed(() => {
     const monthly = Number(cfg.monthlySalary || 0)
     if (cfg.monthlyCalcRule === 'legal_2175') return monthly / 21.75
     if (cfg.monthlyCalcRule === 'custom_days') return monthly / Math.max(1, Number(cfg.customMonthDays || 22))
-    return monthly / monthTotalWorkDays.value
+    return monthly / monthStandardWorkDays.value
   }
   return Number(cfg.dailyWage || 0)
 })
@@ -918,7 +937,9 @@ function saveLocalConfig() {
 
 // 交互操作（自动兼容 Spring Boot 后端 与 GitHub Pages 纯静态模式）
 async function fetchInitData() {
+  const isStaticHost = window.location.hostname.endsWith('github.io') || window.location.protocol === 'file:'
   try {
+    if (isStaticHost) throw new Error('static host')
     const [stateRes, skinsRes] = await Promise.all([fetch('./api/state'), fetch('./api/skins')])
     if (stateRes.ok && skinsRes.ok && stateRes.headers.get('content-type')?.includes('application/json')) {
       const stateData = await stateRes.json()
