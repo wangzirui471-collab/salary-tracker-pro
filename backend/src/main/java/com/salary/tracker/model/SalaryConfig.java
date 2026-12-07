@@ -288,6 +288,11 @@ public class SalaryConfig {
         private int carouselIntervalSec = 60;
         private double cardOpacity = 0.44;
         private double bgOverlayOpacity = 0.0;
+        private Double componentOpacity = 1.0;
+        private Integer glassBlur = 14;
+        private Double navOpacity = null;
+        private Double dialOpacity = null;
+        private Double motivationOpacity = null;
         private int selectedWallpaperIndex = 0;
         private List<String> favoriteWallpapers = new ArrayList<>();
 
@@ -303,6 +308,16 @@ public class SalaryConfig {
         public void setCardOpacity(double cardOpacity) { this.cardOpacity = cardOpacity; }
         public double getBgOverlayOpacity() { return bgOverlayOpacity; }
         public void setBgOverlayOpacity(double bgOverlayOpacity) { this.bgOverlayOpacity = bgOverlayOpacity; }
+        public Double getComponentOpacity() { return componentOpacity; }
+        public void setComponentOpacity(Double componentOpacity) { this.componentOpacity = componentOpacity; }
+        public Integer getGlassBlur() { return glassBlur; }
+        public void setGlassBlur(Integer glassBlur) { this.glassBlur = glassBlur; }
+        public Double getNavOpacity() { return navOpacity; }
+        public void setNavOpacity(Double navOpacity) { this.navOpacity = navOpacity; }
+        public Double getDialOpacity() { return dialOpacity; }
+        public void setDialOpacity(Double dialOpacity) { this.dialOpacity = dialOpacity; }
+        public Double getMotivationOpacity() { return motivationOpacity; }
+        public void setMotivationOpacity(Double motivationOpacity) { this.motivationOpacity = motivationOpacity; }
         public int getSelectedWallpaperIndex() { return selectedWallpaperIndex; }
         public void setSelectedWallpaperIndex(int selectedWallpaperIndex) { this.selectedWallpaperIndex = selectedWallpaperIndex; }
         public List<String> getFavoriteWallpapers() { return favoriteWallpapers; }

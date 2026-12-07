@@ -186,8 +186,9 @@ const comfortWord = computed(() => {
   justify-content: center;
   text-align: center;
   gap: 6px;
-  background: radial-gradient(circle, rgba(var(--card-rgb), 0.58) 0%, rgba(var(--card-rgb), 0.16) 100%);
-  backdrop-filter: blur(8px);
+  background: radial-gradient(circle, rgba(var(--card-rgb), var(--dial-center-inner, 0.45)) 0%, rgba(var(--card-rgb), var(--dial-center-outer, 0.14)) 100%);
+  backdrop-filter: var(--dial-center-backdrop, blur(8px));
+  -webkit-backdrop-filter: var(--dial-center-backdrop, blur(8px));
   padding: 12px;
 }
 .dial-status {

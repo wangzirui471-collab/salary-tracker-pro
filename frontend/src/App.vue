@@ -123,7 +123,7 @@
     <div
       v-if="!isEmbeddedWallpaperView"
       class="glass-card desktop-hover-tools"
-      :class="{ 'is-editing': layoutEditMode }"
+      :class="{ 'is-editing': layoutEditMode, 'is-previewing': opacityPanelOpen }"
       :style="themeCssVars"
     >
       <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
@@ -139,6 +139,13 @@
       </template>
       <button class="btn btn-sm" @click="togglePrivacyMode" :title="config?.privacyMode ? '关闭隐私打码 (Alt+P)' : '开启隐私打码防偷看 (Alt+P)'">{{ config?.privacyMode ? '👁️' : '🙈' }}</button>
       <button class="btn btn-sm" @click="togglePaidBreak" :title="paidBreakActive ? '结束带薪放松' : '开启带薪放松计费'">{{ paidBreakActive ? '🛑' : '☕' }}</button>
+      <button
+        class="btn btn-sm"
+        :class="{ 'btn-primary': opacityPanelOpen }"
+        data-opacity-toggle="1"
+        @click.stop="opacityPanelOpen = !opacityPanelOpen"
+        title="调节组件透明度与毛玻璃质感"
+      >🫧</button>
       <button class="btn btn-sm" @click="prevWallpaper(true)" title="上一张壁纸">◀</button>
       <button class="btn btn-sm" @click="nextWallpaper(true)" title="换下一张壁纸">壁纸</button>
       <button class="btn btn-sm" @click="toggleCarousel" :title="config?.skinConfig?.carouselEnabled ? '暂停壁纸自动轮播' : '开启壁纸自动轮播'">{{ config?.skinConfig?.carouselEnabled ? '⏸' : '▶' }}</button>
@@ -158,7 +165,7 @@
     <nav
       v-if="!isEmbeddedWallpaperView"
       class="glass-card desktop-floating-nav"
-      :class="{ collapsed: desktopNavCollapsed }"
+      :class="{ collapsed: desktopNavCollapsed, 'is-previewing': opacityPanelOpen }"
       :style="themeCssVars"
       aria-label="桌面纯净模式页面导航栏"
     >
@@ -193,8 +200,28 @@
     </div>
   </template>
 
+  <!-- 根级悬浮透明度调节面板（不继承顶栏透明度，边拖动边看背面实效） -->
+  <div
+    v-if="opacityPanelOpen && loaded && !pureWallpaperMode"
+    ref="opacityPopoverRef"
+    class="opacity-quick-popover"
+    :class="{ 'is-desktop-pos': desktopMode }"
+    :style="themeCssVars"
+    @click.stop
+  >
+    <div class="glass-card opacity-popover-card">
+      <OpacitySettingsPanel
+        :skin-config="config.skinConfig"
+        mode="popover"
+        @schedule-autosave="scheduleAutoSave"
+        @save="saveConfig"
+        @close="opacityPanelOpen = false"
+      />
+    </div>
+  </div>
+
   <!-- 主应用工作区 -->
-  <div class="app-shell" :class="{ 'is-desktop-mode': desktopMode }" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
+  <div class="app-shell" :class="{ 'is-desktop-mode': desktopMode, 'is-opacity-preview': opacityPanelOpen }" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
     <div v-if="isWinAppMode && (winAppStatus.isRaised || winAppStatus.windowMode !== 'wallpaper_layer')" class="glass-card winapp-raised-banner">
       <div class="btn-row">
         <strong>✨ 正在操作看板与调整设置</strong>
@@ -220,6 +247,7 @@
       :paid-break-active="paidBreakActive"
       :sound-enabled="Boolean(config.soundEnabled)"
       :preset-mode="presetMode"
+      :opacity-panel-open="opacityPanelOpen"
       :bj="bj"
       :eco-mode="Boolean(config.ecoMode)"
       :weather-city="config.weatherCity || '北京'"
@@ -233,8 +261,9 @@
       @toggle-paid-break="togglePaidBreak"
       @toggle-preset-mode="togglePresetMode"
       @enter-desktop-mode="enterDesktopMode"
-      @enter-pure-mode="pureWallpaperMode = true"
+      @enter-pure-mode="pureWallpaperMode = true; opacityPanelOpen = false"
       @toggle-sound="toggleSound"
+      @toggle-opacity-panel="opacityPanelOpen = !opacityPanelOpen"
       @update-city="onUpdateCity"
     />
 
@@ -327,6 +356,7 @@
       @prev-wallpaper="prevWallpaper(true)"
       @next-wallpaper="nextWallpaper(true)"
       @save="saveConfig"
+      @schedule-autosave="scheduleAutoSave"
       @copy-desktop-url="copyDesktopUrl"
       @enter-desktop-mode="enterDesktopMode"
       @winapp-cmd="sendWinAppCommand"
@@ -430,6 +460,7 @@ import TodayStage from './components/TodayStage.vue'
 import MonthOverviewPage from './components/MonthOverviewPage.vue'
 import ThemeAndSkinsPage from './components/ThemeAndSkinsPage.vue'
 import SettingsPage from './components/SettingsPage.vue'
+import OpacitySettingsPanel from './components/OpacitySettingsPanel.vue'
 
 const { isWinAppMode, winAppStatus, isEmbeddedWallpaperView, sendWinAppCommand, pushWinAppTelemetry: postBridgeTelemetry } = useDesktopBridge()
 
@@ -441,6 +472,8 @@ const localStoragePath = ref('')
 const lastSavedTimeStr = ref('')
 const saveBadgeVisible = ref(false)
 const layoutEditMode = ref(false)
+const opacityPanelOpen = ref(false)
+const opacityPopoverRef = ref(null)
 const desktopUrlCopied = ref(false)
 const navbarRef = ref(null)
 const todayStageRef = ref(null)
@@ -571,20 +604,45 @@ const currentThumbnails = computed(() => currentSkin.value?.thumbs || [])
 
 const themeCssVars = computed(() => {
   const st = currentStyle.value
-  const baseAlpha = config.value?.skinConfig?.cardOpacity ?? 0.44
+  const sc = config.value?.skinConfig || {}
+  const rawCardAlpha = Math.max(0, Math.min(1, Number(sc.cardOpacity ?? 0.44)))
+  const compAlpha = Math.max(0.15, Math.min(1, Number(sc.componentOpacity ?? 1)))
+  const glassBlurPx = Math.max(0, Math.min(24, Math.round(Number(sc.glassBlur ?? 14))))
+  const navAlpha = sc.navOpacity !== null && sc.navOpacity !== undefined
+    ? Math.max(0.15, Math.min(1, Number(sc.navOpacity)))
+    : compAlpha
+  const dialAlpha = sc.dialOpacity !== null && sc.dialOpacity !== undefined
+    ? Math.max(0.15, Math.min(1, Number(sc.dialOpacity)))
+    : compAlpha
+  const motivationAlpha = sc.motivationOpacity !== null && sc.motivationOpacity !== undefined
+    ? Math.max(0.15, Math.min(1, Number(sc.motivationOpacity)))
+    : compAlpha
+  const softAlpha = st.isLight ? +(0.04 + rawCardAlpha * 0.08).toFixed(3) : +(0.05 + rawCardAlpha * 0.12).toFixed(3)
+  const inputAlpha = st.isLight ? +(0.38 + rawCardAlpha * 0.56).toFixed(3) : +(0.18 + rawCardAlpha * 0.42).toFixed(3)
+  const dynamicTextShadow = st.isLight
+    ? (rawCardAlpha < 0.35 ? '0 1px 6px rgba(255, 255, 255, 0.78)' : 'none')
+    : '0 1px 8px rgba(0, 0, 0, 0.45)'
   return {
     '--accent': st.accent,
     '--secondary': st.secondary,
     '--card-rgb': st.cardBg,
-    '--card-alpha': st.isLight ? Math.max(0.76, baseAlpha) : baseAlpha,
+    '--card-alpha': rawCardAlpha,
+    '--glass-backdrop': glassBlurPx > 0 ? `blur(${glassBlurPx}px) saturate(150%)` : 'none',
+    '--dial-center-inner': +(Math.min(0.62, rawCardAlpha * 1.15)).toFixed(3),
+    '--dial-center-outer': +(Math.min(0.22, rawCardAlpha * 0.36)).toFixed(3),
+    '--dial-center-backdrop': glassBlurPx > 0 ? `blur(${Math.round(glassBlurPx * 0.55)}px)` : 'none',
+    '--widget-opacity': compAlpha,
+    '--nav-opacity': navAlpha,
+    '--dial-opacity': dialAlpha,
+    '--motivation-opacity': motivationAlpha,
     '--text': st.text,
     '--muted': st.muted,
     '--border': st.border,
-    '--glow': st.glow,
+    '--glow': rawCardAlpha <= 0.06 ? '0 8px 20px rgba(0, 0, 0, 0.10)' : st.glow,
     '--radius': st.radius,
-    '--soft-bg': st.isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)',
-    '--input-bg': st.isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(15, 23, 42, 0.50)',
-    '--text-shadow': st.isLight ? 'none' : '0 1px 8px rgba(0, 0, 0, 0.45)'
+    '--soft-bg': st.isLight ? `rgba(15, 23, 42, ${softAlpha})` : `rgba(255, 255, 255, ${softAlpha})`,
+    '--input-bg': st.isLight ? `rgba(255, 255, 255, ${inputAlpha})` : `rgba(15, 23, 42, ${inputAlpha})`,
+    '--text-shadow': dynamicTextShadow
   }
 })
 
@@ -730,6 +788,7 @@ function toggleSound() { config.value.soundEnabled = !config.value.soundEnabled;
 function switchPage(page) {
   activePage.value = page
   if (page !== 'today') layoutEditMode.value = false
+  if (page === 'theme') opacityPanelOpen.value = false
   if (desktopMode.value) window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 function toggleLayoutEdit() { const next = !layoutEditMode.value; layoutEditMode.value = next; if (!next) saveConfig() }
@@ -1031,9 +1090,17 @@ watch(() => config.value?.hydrateReminderMin, () => { if (loaded.value) restartH
 watch(() => [config.value?.skinConfig?.carouselEnabled, config.value?.skinConfig?.carouselIntervalSec], () => { if (loaded.value) restartCarousel() })
 watch(() => [desktopMode.value, activePage.value, loaded.value, winAppStatus.value.isRaised], () => nextTick(() => { bindNavbarResizeObserver(); measureStandardMinTop() }), { immediate: true })
 
+function handleGlobalPointerDown(e) {
+  if (!opacityPanelOpen.value) return
+  const target = e.target
+  if (opacityPopoverRef.value?.contains(target)) return
+  if (target?.closest?.('[data-opacity-toggle]')) return
+  opacityPanelOpen.value = false
+}
 function onVisibilityChange() { documentHidden.value = document.hidden }
 function onGlobalKeyDown(e) {
   if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePrivacyMode(); return }
+  if (e.key === 'Escape' && opacityPanelOpen.value) { e.preventDefault(); opacityPanelOpen.value = false; return }
   if (e.key === 'Escape' && layoutEditMode.value) { e.preventDefault(); layoutEditMode.value = false; saveConfig(); return }
   if (e.key === 'Escape' && isWinAppMode.value && winAppStatus.value.isRaised && !showCheckInModal.value && !celebration.value.visible && !editingCalendarDay.value) {
     sendWinAppCommand('returnToWallpaper', true)
@@ -1068,6 +1135,7 @@ onMounted(() => {
     } else if (action === 'syncClientState' && payload && typeof payload === 'object') winAppStatus.value = { ...winAppStatus.value, ...payload }
   }
   document.addEventListener('visibilitychange', onVisibilityChange)
+  document.addEventListener('pointerdown', handleGlobalPointerDown)
   window.addEventListener('keydown', onGlobalKeyDown)
   window.addEventListener('resize', measureStandardMinTop)
   fetchInitData().then(() => { restartHydrateTimer(); nextTick(() => { bindNavbarResizeObserver(); measureStandardMinTop() }) })
@@ -1086,6 +1154,7 @@ onUnmounted(() => {
   if (autoSaveTimer) clearTimeout(autoSaveTimer)
   if (navbarResizeObserver) { navbarResizeObserver.disconnect(); navbarResizeObserver = null }
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  document.removeEventListener('pointerdown', handleGlobalPointerDown)
   window.removeEventListener('keydown', onGlobalKeyDown)
   window.removeEventListener('resize', measureStandardMinTop)
   delete window.__salaryDesktopAction

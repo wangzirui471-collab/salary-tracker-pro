@@ -480,6 +480,7 @@ public class SalaryService {
         if (cfg.getSkinConfig().getSelectedWallpaperIndex() < 0) cfg.getSkinConfig().setSelectedWallpaperIndex(0);
         if (cfg.getSkinConfig().getFavoriteWallpapers() == null) cfg.getSkinConfig().setFavoriteWallpapers(new ArrayList<>());
         if (cfg.getSkinConfig().getCarouselIntervalSec() <= 10) cfg.getSkinConfig().setCarouselIntervalSec(60);
+        normalizeOpacitySettings(cfg.getSkinConfig());
         if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
         if (cfg.getDialLayout().getPresetMode() == null || cfg.getDialLayout().getPresetMode().isBlank()) {
             cfg.getDialLayout().setPresetMode("classic");
@@ -487,6 +488,27 @@ public class SalaryService {
         if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
         if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));
         if (cfg.getCheckInBonus() <= 0) cfg.setCheckInBonus(20.0);
+    }
+
+    private void normalizeOpacitySettings(SalaryConfig.SkinConfig skin) {
+        skin.setCardOpacity(clampDouble(skin.getCardOpacity(), 0.0, 1.0, 0.44));
+        skin.setBgOverlayOpacity(clampDouble(skin.getBgOverlayOpacity(), 0.0, 0.6, 0.0));
+        skin.setComponentOpacity(clampDouble(skin.getComponentOpacity(), 0.15, 1.0, 1.0));
+        int blur = skin.getGlassBlur() == null ? 14 : skin.getGlassBlur();
+        skin.setGlassBlur(Math.max(0, Math.min(24, blur)));
+        skin.setNavOpacity(clampNullableDouble(skin.getNavOpacity(), 0.15, 1.0));
+        skin.setDialOpacity(clampNullableDouble(skin.getDialOpacity(), 0.15, 1.0));
+        skin.setMotivationOpacity(clampNullableDouble(skin.getMotivationOpacity(), 0.15, 1.0));
+    }
+
+    private double clampDouble(Double val, double min, double max, double fallback) {
+        if (val == null || Double.isNaN(val) || Double.isInfinite(val)) return fallback;
+        return Math.max(min, Math.min(max, val));
+    }
+
+    private Double clampNullableDouble(Double val, double min, double max) {
+        if (val == null || Double.isNaN(val) || Double.isInfinite(val)) return null;
+        return Math.max(min, Math.min(max, val));
     }
 
     private SalaryConfig.BudgetConfig createDefaultBudgetConfig() {

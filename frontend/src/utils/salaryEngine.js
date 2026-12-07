@@ -540,6 +540,11 @@ export function createDefaultConfig(referenceUtcMs = Date.now()) {
       carouselIntervalSec: 60,
       cardOpacity: 0.44,
       bgOverlayOpacity: 0,
+      componentOpacity: 1,
+      glassBlur: 14,
+      navOpacity: null,
+      dialOpacity: null,
+      motivationOpacity: null,
       selectedWallpaperIndex: 0,
       favoriteWallpapers: []
     }
@@ -548,9 +553,24 @@ export function createDefaultConfig(referenceUtcMs = Date.now()) {
   return cfg
 }
 
+function clampNum(val, min, max, fallback) {
+  if (val === null || val === undefined || val === '') return fallback
+  const num = Number(val)
+  if (!Number.isFinite(num)) return fallback
+  return Math.min(max, Math.max(min, num))
+}
+
+function clampNullable(val, min, max) {
+  if (val === null || val === undefined || val === '') return null
+  const num = Number(val)
+  if (!Number.isFinite(num)) return null
+  return Math.min(max, Math.max(min, num))
+}
+
 export function mergeWithDefaults(parsed, referenceUtcMs = Date.now()) {
   const def = createDefaultConfig(referenceUtcMs)
   const safe = parsed && typeof parsed === 'object' ? parsed : {}
+  const rawSc = safe.skinConfig && typeof safe.skinConfig === 'object' ? safe.skinConfig : {}
   return {
     ...def,
     ...safe,
@@ -559,9 +579,16 @@ export function mergeWithDefaults(parsed, referenceUtcMs = Date.now()) {
     checkInRecords: safe.checkInRecords || {},
     skinConfig: {
       ...def.skinConfig,
-      ...(safe.skinConfig || {}),
-      carouselIntervalSec: Number(safe.skinConfig?.carouselIntervalSec || 0) <= 10 ? 60 : Number(safe.skinConfig.carouselIntervalSec),
-      favoriteWallpapers: Array.isArray(safe.skinConfig?.favoriteWallpapers) ? safe.skinConfig.favoriteWallpapers : []
+      ...rawSc,
+      carouselIntervalSec: Number(rawSc.carouselIntervalSec || 0) <= 10 ? 60 : Number(rawSc.carouselIntervalSec),
+      cardOpacity: clampNum(rawSc.cardOpacity, 0, 1, def.skinConfig.cardOpacity),
+      bgOverlayOpacity: clampNum(rawSc.bgOverlayOpacity, 0, 0.6, def.skinConfig.bgOverlayOpacity),
+      componentOpacity: clampNum(rawSc.componentOpacity, 0.15, 1, def.skinConfig.componentOpacity),
+      glassBlur: Math.round(clampNum(rawSc.glassBlur, 0, 24, def.skinConfig.glassBlur)),
+      navOpacity: clampNullable(rawSc.navOpacity, 0.15, 1),
+      dialOpacity: clampNullable(rawSc.dialOpacity, 0.15, 1),
+      motivationOpacity: clampNullable(rawSc.motivationOpacity, 0.15, 1),
+      favoriteWallpapers: Array.isArray(rawSc.favoriteWallpapers) ? rawSc.favoriteWallpapers : []
     },
     motivationCollapsed: Boolean(safe.motivationCollapsed),
     budgetConfig: {

@@ -129,4 +129,47 @@ class SalaryServiceTest {
         assertEquals(29, skins.size(), "共享清单应准确加载全部 29 套皮肤专题");
         assertNotNull(skins.get(0).getThumbs(), "SkinInfo 应包含缩略图字段列表");
     }
+
+    @Test
+    void opacitySettingsPersistZeroAndComponentOverridesCorrectly() {
+        File storageFile = tempDir.resolve("salary-config.json").toFile();
+        File legacyFile = tempDir.resolve("legacy-config.json").toFile();
+
+        SalaryService service = new SalaryService(storageFile, legacyFile);
+        service.init();
+
+        SalaryConfig.SkinConfig skin = service.getConfig().getSkinConfig();
+        skin.setCardOpacity(0.0);
+        skin.setGlassBlur(0);
+        skin.setComponentOpacity(0.55);
+        skin.setDialOpacity(0.40);
+        skin.setNavOpacity(null);
+        skin.setMotivationOpacity(0.82);
+        service.updateConfig(service.getConfig());
+
+        // 重新启动读取硬盘，确认 0 值、独立组件透明度和 null 跟随状态均精准保留
+        SalaryService reloaded = new SalaryService(storageFile, legacyFile);
+        reloaded.init();
+        SalaryConfig.SkinConfig loadedSkin = reloaded.getConfig().getSkinConfig();
+        assertEquals(0.0, loadedSkin.getCardOpacity(), 0.001, "0% 卡片背景浓度不应被重置");
+        assertEquals(0, loadedSkin.getGlassBlur(), "0 像素无模糊度不应被重置");
+        assertEquals(0.55, loadedSkin.getComponentOpacity(), 0.001);
+        assertEquals(0.40, loadedSkin.getDialOpacity(), 0.001);
+        assertNull(loadedSkin.getNavOpacity());
+        assertEquals(0.82, loadedSkin.getMotivationOpacity(), 0.001);
+
+        // 验证越界数值自动裁剪到安全范围
+        loadedSkin.setComponentOpacity(0.05);
+        loadedSkin.setGlassBlur(99);
+        loadedSkin.setCardOpacity(-0.2);
+        loadedSkin.setBgOverlayOpacity(1.2);
+        loadedSkin.setNavOpacity(0.02);
+        SalaryConfig clampedCfg = reloaded.updateConfig(reloaded.getConfig());
+        SalaryConfig.SkinConfig clampedSkin = clampedCfg.getSkinConfig();
+        assertEquals(0.15, clampedSkin.getComponentOpacity(), 0.001);
+        assertEquals(24, clampedSkin.getGlassBlur());
+        assertEquals(0.0, clampedSkin.getCardOpacity(), 0.001);
+        assertEquals(0.6, clampedSkin.getBgOverlayOpacity(), 0.001);
+        assertEquals(0.15, clampedSkin.getNavOpacity(), 0.001);
+    }
 }

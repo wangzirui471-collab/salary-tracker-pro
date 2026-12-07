@@ -1,5 +1,5 @@
 <template>
-  <header class="glass-card navbar" ref="rootEl">
+  <header class="glass-card navbar" :class="{ 'popover-open': showMore }" ref="rootEl">
     <div class="nav-left">
       <div class="brand-badge">
         <BrandLogo :size="38" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" />
@@ -65,6 +65,16 @@
             {{ paidBreakActive ? '🛑 回工位' : '☕ 带薪放松' }}
           </button>
 
+          <button
+            class="btn btn-sm"
+            :class="{ 'btn-primary': opacityPanelOpen }"
+            data-opacity-toggle="1"
+            @click.stop="showMore = false; $emit('toggle-opacity-panel')"
+            title="调节组件透明度、背景浓度与毛玻璃模糊度"
+          >
+            🫧 透明度
+          </button>
+
           <!-- 低频工具统一收入精致「更多」浮动菜单，精简顶栏保持大气留白 -->
           <div class="more-menu-wrap" ref="moreWrapRef">
             <button
@@ -126,6 +136,7 @@ defineProps({
   paidBreakActive: { type: Boolean, default: false },
   soundEnabled: { type: Boolean, default: true },
   presetMode: { type: String, default: 'classic' },
+  opacityPanelOpen: { type: Boolean, default: false },
   bj: { type: Object, required: true },
   ecoMode: { type: Boolean, default: false },
   weatherCity: { type: String, default: '北京' },
@@ -144,6 +155,7 @@ const emit = defineEmits([
   'enter-desktop-mode',
   'enter-pure-mode',
   'toggle-sound',
+  'toggle-opacity-panel',
   'update-city'
 ])
 

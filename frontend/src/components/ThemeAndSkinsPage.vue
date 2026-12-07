@@ -34,6 +34,16 @@
       </div>
     </section>
 
+    <!-- 新增：组件透明度、背景浓度与毛玻璃质感独立设置卡片 -->
+    <section class="glass-card">
+      <OpacitySettingsPanel
+        :skin-config="skinConfig"
+        mode="card"
+        @schedule-autosave="$emit('schedule-autosave')"
+        @save="$emit('save')"
+      />
+    </section>
+
     <!-- 全部 30 种界面视觉风格 -->
     <section class="glass-card">
       <div class="section-head">
@@ -131,7 +141,7 @@
     <section class="glass-card">
       <div class="section-head">
         <div>
-          <div class="section-title">高审美 4K 精选壁纸库与通透度调节（共 {{ skins.length }} 套专题）</div>
+          <div class="section-title">高审美 4K 精选壁纸库（共 {{ skins.length }} 套专题）</div>
           <div class="hint">卡片缩略图已开启轻量化压缩加速加载；选中小图可放大为全屏高清背景</div>
         </div>
         <div class="wp-controls-row">
@@ -154,14 +164,6 @@
             <option :value="1800">每 30 分钟</option>
             <option :value="3600">每 1 小时</option>
           </select>
-          <label class="hint range-label">
-            背景压暗 {{ Math.round((skinConfig.bgOverlayOpacity ?? 0) * 100) }}%
-            <input type="range" min="0" max="0.6" step="0.05" v-model.number="skinConfig.bgOverlayOpacity" @change="$emit('save')" />
-          </label>
-          <label class="hint range-label">
-            卡片浓度 {{ Math.round((skinConfig.cardOpacity ?? 0.44) * 100) }}%
-            <input type="range" min="0.20" max="0.88" step="0.02" v-model.number="skinConfig.cardOpacity" @change="$emit('save')" />
-          </label>
           <button class="btn btn-sm" @click="$emit('prev-wallpaper')">◀ 上一张</button>
           <button class="btn btn-sm" @click="$emit('next-wallpaper')">下一张 ▶</button>
         </div>
@@ -349,6 +351,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import BrandLogo from './BrandLogo.vue'
+import OpacitySettingsPanel from './OpacitySettingsPanel.vue'
 
 const props = defineProps({
   styles: { type: Array, required: true },
@@ -383,6 +386,7 @@ defineEmits([
   'prev-wallpaper',
   'next-wallpaper',
   'save',
+  'schedule-autosave',
   'copy-desktop-url',
   'enter-desktop-mode',
   'winapp-cmd',

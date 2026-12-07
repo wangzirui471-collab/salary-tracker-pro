@@ -3,6 +3,14 @@
   --secondary: #6366f1;
   --card-rgb: 10, 18, 38;
   --card-alpha: 0.44;
+  --glass-backdrop: blur(14px) saturate(150%);
+  --dial-center-inner: 0.45;
+  --dial-center-outer: 0.14;
+  --dial-center-backdrop: blur(8px);
+  --widget-opacity: 1;
+  --nav-opacity: 1;
+  --dial-opacity: 1;
+  --motivation-opacity: 1;
   --text: #f8fafc;
   --muted: #cbd5e1;
   --border: rgba(255, 255, 255, 0.28);
@@ -76,10 +84,10 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px 22px;
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: var(--glass-backdrop, blur(14px) saturate(150%));
+  -webkit-backdrop-filter: var(--glass-backdrop, blur(14px) saturate(150%));
   box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: background 0.22s ease, border-color 0.22s ease, border-radius 0.22s ease;
+  transition: background 0.22s ease, border-color 0.22s ease, border-radius 0.22s ease, opacity 0.22s ease, backdrop-filter 0.22s ease;
 }
 
 /* 顶部极简导航栏 */
@@ -93,6 +101,12 @@ body {
   justify-content: space-between;
   gap: 14px;
   padding: 12px 18px;
+  opacity: var(--nav-opacity, 1);
+}
+
+.navbar.popover-open,
+.app-shell:not(.is-opacity-preview) .navbar:focus-within {
+  opacity: 1;
 }
 
 @media (max-width: 1360px) {
@@ -231,6 +245,7 @@ body {
   gap: 10px;
   padding: 9px 16px;
   border-radius: 999px;
+  opacity: var(--widget-opacity, 1);
 }
 
 /* 布局编辑提示栏（固定置顶居中并高于表盘层级，任何屏幕上都可随时点击锁定） */
@@ -262,7 +277,7 @@ body {
   gap: 4px;
   padding: 5px 8px;
   border-radius: 999px;
-  opacity: 0.86;
+  opacity: var(--nav-opacity, 0.86);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
   transition: opacity 0.22s ease;
 }
@@ -272,7 +287,7 @@ body {
   font-size: 11.5px;
 }
 
-.desktop-hover-tools:hover,
+.desktop-hover-tools:not(.is-previewing):hover,
 .desktop-hover-tools.is-editing {
   opacity: 1;
 }
@@ -291,13 +306,13 @@ body {
   gap: 4px;
   padding: 5px 8px;
   border-radius: 999px;
-  opacity: 0.78;
+  opacity: var(--nav-opacity, 0.78);
   transition: opacity 0.2s ease;
   white-space: nowrap;
   max-width: calc(100vw - 36px);
 }
 
-.desktop-floating-nav:hover {
+.desktop-floating-nav:not(.is-previewing):hover {
   opacity: 1;
 }
 
@@ -364,6 +379,7 @@ body {
   gap: 6px;
   padding: 10px 14px;
   border-radius: 16px;
+  opacity: var(--nav-opacity, 1);
 }
 
 .desktop-guide-steps {
@@ -945,6 +961,7 @@ body {
   border-radius: 999px;
   font-size: 12px;
   border-color: var(--accent);
+  opacity: var(--widget-opacity, 1);
 }
 
 .break-floating-pill.is-standard-mode {
@@ -1079,6 +1096,9 @@ body {
   padding: 6px;
   display: grid;
   gap: 4px;
+  background: rgba(var(--card-rgb), 0.92);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
 }
 
@@ -1578,4 +1598,209 @@ body {
   .compact-side-card {
     width: 100%;
   }
+}
+
+/* ====== 新增模块：组件透明度与毛玻璃质感调节体系 ====== */
+.dial-card,
+.compact-side-card {
+  opacity: var(--dial-opacity, 1);
+}
+
+.motivation-dock .dock-panel,
+.motivation-dock .dock-collapsed {
+  opacity: var(--motivation-opacity, 1);
+}
+
+.app-shell:not(.is-opacity-preview) .motivation-dock:focus-within .dock-panel {
+  opacity: 1;
+}
+
+.opacity-quick-popover {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  z-index: 75;
+  width: min(350px, calc(100vw - 24px));
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  color: var(--text);
+}
+
+.opacity-quick-popover.is-desktop-pos {
+  left: 18px;
+  right: auto;
+  top: 64px;
+}
+
+.opacity-quick-popover .opacity-popover-card {
+  background: rgba(var(--card-rgb), 0.92);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  opacity: 1;
+  padding: 16px 18px;
+  border-color: var(--accent);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.48);
+  text-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .opacity-quick-popover,
+  .opacity-quick-popover.is-desktop-pos {
+    left: 12px;
+    right: 12px;
+    top: 68px;
+    width: auto;
+  }
+}
+
+.opacity-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.opacity-panel.is-popover {
+  gap: 11px;
+}
+
+.opacity-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.opacity-panel-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.opacity-panel.is-popover .opacity-panel-title {
+  font-size: 14px;
+}
+
+.opacity-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.opacity-panel.is-popover .opacity-presets-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .opacity-presets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.opacity-preset-btn {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--soft-bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.opacity-preset-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
+.opacity-preset-btn.active {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+}
+
+.opacity-preset-label {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.opacity-preset-desc {
+  font-size: 11px;
+  opacity: 0.82;
+}
+
+.opacity-sliders-stack,
+.opacity-advanced-body {
+  display: grid;
+  gap: 10px;
+}
+
+.opacity-slider-row,
+.opacity-comp-row {
+  display: grid;
+  gap: 4px;
+}
+
+.opacity-slider-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.opacity-slider-name {
+  font-weight: 600;
+}
+
+.opacity-slider-val {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.opacity-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 6px;
+}
+
+.opacity-advanced-wrap {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.opacity-advanced-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--soft-bg);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opacity-override-dot {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--secondary));
+  color: #fff;
+  font-size: 10px;
+}
+
+.opacity-follow-btn {
+  padding: 2px 7px;
+  font-size: 11px;
 }

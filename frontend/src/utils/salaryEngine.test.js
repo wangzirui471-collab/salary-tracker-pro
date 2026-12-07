@@ -191,3 +191,31 @@ test('10. 一键切换至按天日薪预设与日历列表生成完整校验', a
   assert.equal(days[9].isToday, true)
   assert.equal(days[10].isFuture, true)
 })
+
+test('11. 组件透明度设置支持零值保留、旧配置兜底与越界安全裁剪', () => {
+  const legacy = mergeWithDefaults({ skinConfig: { skinId: 'naiwa' } })
+  assert.equal(legacy.skinConfig.componentOpacity, 1)
+  assert.equal(legacy.skinConfig.glassBlur, 14)
+  assert.equal(legacy.skinConfig.navOpacity, null)
+  assert.equal(legacy.skinConfig.dialOpacity, null)
+  assert.equal(legacy.skinConfig.motivationOpacity, null)
+
+  const zeroKept = mergeWithDefaults({
+    skinConfig: { cardOpacity: 0, bgOverlayOpacity: 0, glassBlur: 0, componentOpacity: 0.55, dialOpacity: 0.4 }
+  })
+  assert.equal(zeroKept.skinConfig.cardOpacity, 0)
+  assert.equal(zeroKept.skinConfig.bgOverlayOpacity, 0)
+  assert.equal(zeroKept.skinConfig.glassBlur, 0)
+  assert.equal(zeroKept.skinConfig.componentOpacity, 0.55)
+  assert.equal(zeroKept.skinConfig.dialOpacity, 0.4)
+  assert.equal(zeroKept.skinConfig.navOpacity, null)
+
+  const clamped = mergeWithDefaults({
+    skinConfig: { cardOpacity: -1, bgOverlayOpacity: 2, glassBlur: 99, componentOpacity: 0.02, navOpacity: 0.01 }
+  })
+  assert.equal(clamped.skinConfig.cardOpacity, 0)
+  assert.equal(clamped.skinConfig.bgOverlayOpacity, 0.6)
+  assert.equal(clamped.skinConfig.glassBlur, 24)
+  assert.equal(clamped.skinConfig.componentOpacity, 0.15)
+  assert.equal(clamped.skinConfig.navOpacity, 0.15)
+})
