@@ -11,6 +11,8 @@ namespace SalaryTrackerDesktop
 {
     public sealed class MainForm : Form
     {
+        private const int HotKeyToggleId = 1001;
+
         private readonly AppSettings _settings;
         private readonly BackendLauncher _backendLauncher;
         private readonly WebView2 _webView;
@@ -18,6 +20,7 @@ namespace SalaryTrackerDesktop
         private readonly ContextMenuStrip _menu;
         private readonly TaskbarWidgetForm _taskbarWidget;
         private readonly JavaScriptSerializer _json;
+        private readonly Timer _wallpaperGuardTimer;
 
         private ToolStripMenuItem _miToggleFront;
         private ToolStripMenuItem _miModeInteractive;
@@ -29,6 +32,7 @@ namespace SalaryTrackerDesktop
         private bool _isTemporarilyRaised;
         private bool _exitingExplicitly;
         private bool _webReady;
+        private bool _balloonShown;
         private string _startUrl;
 
         public MainForm(AppSettings settings)
@@ -58,6 +62,11 @@ namespace SalaryTrackerDesktop
             _webView.DefaultBackgroundColor = Color.FromArgb(11, 17, 32);
             Controls.Add(_webView);
 
+            _wallpaperGuardTimer = new Timer();
+            _wallpaperGuardTimer.Interval = 4000;
+            _wallpaperGuardTimer.Tick += OnWallpaperGuardTick;
+            _wallpaperGuardTimer.Start();
+
             RefreshMenuChecks();
         }
 
@@ -65,17 +74,17 @@ namespace SalaryTrackerDesktop
         {
             ContextMenuStrip menu = new ContextMenuStrip();
 
-            _miToggleFront = new ToolStripMenuItem("🖥️ 呼出看板到最前", null, OnToggleFrontRequested);
+            _miToggleFront = new ToolStripMenuItem("🖥️ 浮到最前操作看板 (Alt+Shift+W)", null, OnToggleFrontRequested);
             menu.Items.Add(_miToggleFront);
             menu.Items.Add(new ToolStripSeparator());
 
             ToolStripMenuItem modeRoot = new ToolStripMenuItem("🧩 桌面嵌入形态");
-            _miModeInteractive = new ToolStripMenuItem("桌面可交互底层（推荐：直接点导航/拖表盘）", null, delegate { SwitchWindowMode(AppSettings.ModeDesktopInteractive); });
-            _miModeWallpaper = new ToolStripMenuItem("纯壁纸最底层（放在桌面图标后面）", null, delegate { SwitchWindowMode(AppSettings.ModeWallpaperLayer); });
-            _miModeNormal = new ToolStripMenuItem("独立标准窗口（常规窗口）", null, delegate { SwitchWindowMode(AppSettings.ModeNormalWindow); });
-            modeRoot.DropDownItems.Add(_miModeInteractive);
+            _miModeWallpaper = new ToolStripMenuItem("🖼️ 嵌入桌面壁纸底层（推荐：桌面图标在上方可点击）", null, delegate { SwitchWindowMode(AppSettings.ModeWallpaperLayer); });
+            _miModeNormal = new ToolStripMenuItem("🪟 独立标准窗口（常规窗口）", null, delegate { SwitchWindowMode(AppSettings.ModeNormalWindow); });
+            _miModeInteractive = new ToolStripMenuItem("🖥️ 桌面可交互铺满（置底但不穿透图标）", null, delegate { SwitchWindowMode(AppSettings.ModeDesktopInteractive); });
             modeRoot.DropDownItems.Add(_miModeWallpaper);
             modeRoot.DropDownItems.Add(_miModeNormal);
+            modeRoot.DropDownItems.Add(_miModeInteractive);
             menu.Items.Add(modeRoot);
 
             ToolStripMenuItem pageRoot = new ToolStripMenuItem("🧭 打开指定页面");
@@ -207,6 +216,10 @@ namespace SalaryTrackerDesktop
             {
                 SwitchWindowMode(Convert.ToString(value));
             }
+            else if (action == "returnToWallpaper")
+            {
+                SwitchWindowMode(AppSettings.ModeWallpaperLayer);
+            }
             else if (action == "toggleTaskbarWidget")
             {
                 bool on = value != null ? Convert.ToBoolean(value) : !_settings.ShowTaskbarWidget;
@@ -232,6 +245,7 @@ namespace SalaryTrackerDesktop
             {
                 Dictionary<string, object> payload = new Dictionary<string, object>();
                 payload["windowMode"] = _settings.WindowMode;
+                payload["isRaised"] = _isTemporarilyRaised;
                 payload["showTaskbarWidget"] = _settings.ShowTaskbarWidget;
                 payload["autoStart"] = AppSettings.IsAutoStartEnabled();
                 string jsonStr = _json.Serialize(payload);
@@ -304,6 +318,20 @@ namespace SalaryTrackerDesktop
                     _settings.Save();
                     DesktopEmbedder.ApplyInteractiveDesktopMode(this);
                 }
+                else if (!_balloonShown)
+                {
+                    _balloonShown = true;
+                    try
+                    {
+                        _trayIcon.ShowBalloonTip(3500,
+                            "实时工资看板已嵌入壁纸层",
+                            "桌面上的软件图标都正常浮在上方可直接双击；想操作导航条或换壁纸，点一下底部任务栏金额小条或按 Alt+Shift+W 即可浮上来！",
+                            ToolTipIcon.Info);
+                    }
+                    catch
+                    {
+                    }
+                }
             }
             else if (_settings.WindowMode == AppSettings.ModeNormalWindow)
             {
@@ -313,6 +341,39 @@ namespace SalaryTrackerDesktop
             {
                 DesktopEmbedder.ApplyInteractiveDesktopMode(this);
             }
+        }
+
+        private void OnWallpaperGuardTick(object sender, EventArgs e)
+        {
+            if (_exitingExplicitly || _isTemporarilyRaised || !IsHandleCreated) return;
+            if (_settings.WindowMode == AppSettings.ModeWallpaperLayer && !DesktopEmbedder.IsAttachedToDesktop(this))
+            {
+                DesktopEmbedder.ApplyWallpaperLayerMode(this);
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                DesktopEmbedder.RegisterHotKey(Handle, HotKeyToggleId, DesktopEmbedder.MOD_ALT | DesktopEmbedder.MOD_SHIFT, (uint)Keys.W);
+            }
+            catch
+            {
+            }
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            try
+            {
+                if (IsHandleCreated) DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+            }
+            catch
+            {
+            }
+            base.OnHandleDestroyed(e);
         }
 
         private void OnTrayMouseClick(object sender, MouseEventArgs e)
@@ -344,6 +405,7 @@ namespace SalaryTrackerDesktop
                 DesktopEmbedder.BringTemporarilyToFront(this);
             }
             RefreshMenuChecks();
+            SyncClientStateToWeb();
         }
 
         private void OnToggleTaskbarWidget(object sender, EventArgs e)
@@ -386,16 +448,23 @@ namespace SalaryTrackerDesktop
 
             if (_settings.WindowMode == AppSettings.ModeNormalWindow)
             {
-                _miToggleFront.Text = "🖥️ 显示主看板窗口";
+                _miToggleFront.Text = "🖥️ 显示主看板窗口 (Alt+Shift+W)";
             }
             else
             {
-                _miToggleFront.Text = _isTemporarilyRaised ? "📌 贴回电脑桌面底层" : "🖥️ 呼出看板到最前";
+                _miToggleFront.Text = _isTemporarilyRaised
+                    ? "📌 贴回壁纸底层（露出桌面图标） (Alt+Shift+W)"
+                    : "🖥️ 浮到最前操作看板 (Alt+Shift+W)";
             }
         }
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == DesktopEmbedder.WM_HOTKEY && m.WParam.ToInt32() == HotKeyToggleId)
+            {
+                OnToggleFrontRequested(this, EventArgs.Empty);
+                return;
+            }
             if (m.Msg == DesktopEmbedder.WM_WINDOWPOSCHANGING &&
                 _settings.WindowMode == AppSettings.ModeDesktopInteractive &&
                 !_isTemporarilyRaised)
@@ -426,9 +495,9 @@ namespace SalaryTrackerDesktop
         {
             if (!_exitingExplicitly && e.CloseReason == CloseReason.UserClosing)
             {
-                // 点击独立窗口关闭按钮时，自动缩回桌面可交互底层或隐藏到托盘，避免误关
+                // 点击独立窗口关闭按钮时，自动贴回壁纸最底层（不遮挡桌面图标）
                 e.Cancel = true;
-                SwitchWindowMode(AppSettings.ModeDesktopInteractive);
+                SwitchWindowMode(AppSettings.ModeWallpaperLayer);
                 return;
             }
             base.OnFormClosing(e);
@@ -437,6 +506,15 @@ namespace SalaryTrackerDesktop
         public void ExitApplication()
         {
             _exitingExplicitly = true;
+            try
+            {
+                _wallpaperGuardTimer.Stop();
+                _wallpaperGuardTimer.Dispose();
+                if (IsHandleCreated) DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+            }
+            catch
+            {
+            }
             try
             {
                 DesktopEmbedder.DetachFromDesktop(this);

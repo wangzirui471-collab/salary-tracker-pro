@@ -84,7 +84,7 @@ namespace SalaryTrackerDesktop
                 log("=== 实时工资看板桌面端自检开始 ===");
 
                 AppSettings cfg = AppSettings.Load();
-                log(string.Format("[PASS] 配置加载成功: 模式={0}, 底部小条={1}", cfg.WindowMode, cfg.ShowTaskbarWidget));
+                log(string.Format("[PASS] 配置加载成功: 版本=v{0}, 默认模式={1}, 底部小条={2}", cfg.SettingsVersion, cfg.WindowMode, cfg.ShowTaskbarWidget));
 
                 bool autoStart = AppSettings.IsAutoStartEnabled();
                 log(string.Format("[PASS] 开机自启注册表只读检测: {0}", autoStart ? "已启用" : "未启用(默认)"));

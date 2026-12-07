@@ -14,11 +14,25 @@ namespace SalaryTrackerDesktop
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
 
+        public const int GWL_STYLE = -16;
         public const int GWL_EXSTYLE = -20;
+        public const uint WS_CHILD = 0x40000000;
+        public const uint WS_POPUP = 0x80000000;
+        public const uint WS_VISIBLE = 0x10000000;
+        public const uint WS_CAPTION = 0x00C00000;
+        public const uint WS_THICKFRAME = 0x00040000;
+        public const uint WS_BORDER = 0x00800000;
+        public const uint WS_CLIPCHILDREN = 0x02000000;
+        public const uint WS_CLIPSIBLINGS = 0x04000000;
+
         public const int WS_EX_TOOLWINDOW = 0x00000080;
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public const int WS_EX_TOPMOST = 0x00000008;
         public const int WS_EX_LAYERED = 0x00080000;
+
+        public const int WM_HOTKEY = 0x0312;
+        public const uint MOD_ALT = 0x0001;
+        public const uint MOD_SHIFT = 0x0004;
 
         public const uint SWP_NOSIZE = 0x0001;
         public const uint SWP_NOMOVE = 0x0002;
@@ -112,6 +126,22 @@ namespace SalaryTrackerDesktop
         [DllImport("user32.dll")]
         public static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        public static uint GetStyle(IntPtr hwnd)
+        {
+            return unchecked((uint)GetWindowLongPtr64(hwnd, GWL_STYLE).ToInt64());
+        }
+
+        public static void SetStyle(IntPtr hwnd, uint style)
+        {
+            SetWindowLongPtr64(hwnd, GWL_STYLE, new IntPtr(unchecked((int)style)));
+        }
+
         public static long GetExStyle(IntPtr hwnd)
         {
             return GetWindowLongPtr64(hwnd, GWL_EXSTYLE).ToInt64();
@@ -122,7 +152,7 @@ namespace SalaryTrackerDesktop
             SetWindowLongPtr64(hwnd, GWL_EXSTYLE, new IntPtr(exStyle));
         }
 
-        public static void ApplyToolWindowStyle(IntPtr hwnd, bool layered)
+        public static void ApplyToolWindowStyle(IntPtr hwnd, bool layered, bool noActivate)
         {
             long style = GetExStyle(hwnd);
             style |= WS_EX_TOOLWINDOW;
@@ -134,11 +164,25 @@ namespace SalaryTrackerDesktop
             {
                 style &= ~((long)WS_EX_LAYERED);
             }
+            if (noActivate)
+            {
+                style |= WS_EX_NOACTIVATE;
+            }
+            else
+            {
+                style &= ~((long)WS_EX_NOACTIVATE);
+            }
             SetExStyle(hwnd, style);
             if (layered)
             {
                 SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
             }
+        }
+
+        public static bool IsAttachedToDesktop(Form form)
+        {
+            if (form == null || !form.IsHandleCreated) return false;
+            return GetParent(form.Handle) != IntPtr.Zero;
         }
 
         public static void DetachFromDesktop(Form form)
@@ -149,6 +193,12 @@ namespace SalaryTrackerDesktop
             if (currentParent != IntPtr.Zero)
             {
                 SetParent(hwnd, IntPtr.Zero);
+                uint winStyle = GetStyle(hwnd);
+                winStyle &= ~WS_CHILD;
+                winStyle |= WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+                SetStyle(hwnd, winStyle);
+                ApplyToolWindowStyle(hwnd, false, false);
+
                 IntPtr progman = FindWindow("Progman", null);
                 if (progman != IntPtr.Zero)
                 {
@@ -171,7 +221,7 @@ namespace SalaryTrackerDesktop
 
             if (form.IsHandleCreated)
             {
-                ApplyToolWindowStyle(form.Handle, false);
+                ApplyToolWindowStyle(form.Handle, false, false);
                 SetWindowPos(form.Handle, HWND_BOTTOM, work.Left, work.Top, work.Width, work.Height,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
             }
@@ -190,6 +240,7 @@ namespace SalaryTrackerDesktop
 
                 UIntPtr result;
                 SendMessageTimeout(progman, 0x052C, new UIntPtr(0x0D), new IntPtr(1), 0x0000, 1000, out result);
+                SendMessageTimeout(progman, 0x052C, UIntPtr.Zero, IntPtr.Zero, 0x0000, 1000, out result);
 
                 Rectangle work = Screen.PrimaryScreen.WorkingArea;
                 form.FormBorderStyle = FormBorderStyle.None;
@@ -202,7 +253,12 @@ namespace SalaryTrackerDesktop
                 if (defViewInProgman != IntPtr.Zero)
                 {
                     IntPtr hwnd = form.Handle;
-                    ApplyToolWindowStyle(hwnd, true);
+                    uint style = GetStyle(hwnd);
+                    style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_BORDER);
+                    style |= WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+                    SetStyle(hwnd, style);
+
+                    ApplyToolWindowStyle(hwnd, true, true);
                     IntPtr prev = SetParent(hwnd, progman);
                     if (prev == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
                     {
@@ -214,6 +270,7 @@ namespace SalaryTrackerDesktop
                     ScreenToClient(progman, ref pt);
                     SetWindowPos(hwnd, defViewInProgman, pt.X, pt.Y, work.Width, work.Height,
                         SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                    RedrawWindow(defViewInProgman, IntPtr.Zero, IntPtr.Zero, 0x0001 | 0x0080 | 0x0100);
                     return true;
                 }
 
@@ -232,7 +289,12 @@ namespace SalaryTrackerDesktop
                 if (workerW != IntPtr.Zero)
                 {
                     IntPtr hwnd = form.Handle;
-                    ApplyToolWindowStyle(hwnd, false);
+                    uint style = GetStyle(hwnd);
+                    style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_BORDER);
+                    style |= WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+                    SetStyle(hwnd, style);
+
+                    ApplyToolWindowStyle(hwnd, false, true);
                     SetParent(hwnd, workerW);
                     POINT pt = new POINT();
                     pt.X = work.Left;
@@ -287,7 +349,7 @@ namespace SalaryTrackerDesktop
             form.FormBorderStyle = FormBorderStyle.None;
             form.WindowState = FormWindowState.Normal;
             form.Bounds = work;
-            ApplyToolWindowStyle(form.Handle, false);
+            ApplyToolWindowStyle(form.Handle, false, false);
             SetWindowPos(form.Handle, HWND_TOPMOST, work.Left, work.Top, work.Width, work.Height, SWP_SHOWWINDOW);
             SetWindowPos(form.Handle, HWND_NOTOPMOST, work.Left, work.Top, work.Width, work.Height, SWP_SHOWWINDOW);
             form.Activate();

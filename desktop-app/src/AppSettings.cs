@@ -15,13 +15,15 @@ namespace SalaryTrackerDesktop
         private const string AutoStartValueName = "SalaryTrackerProDesktop";
 
         public string WindowMode { get; set; }
+        public int SettingsVersion { get; set; }
         public bool ShowTaskbarWidget { get; set; }
         public int TaskbarCustomX { get; set; }
         public bool PreferLocalBackend { get; set; }
 
         public AppSettings()
         {
-            WindowMode = ModeDesktopInteractive;
+            WindowMode = ModeWallpaperLayer;
+            SettingsVersion = 2;
             ShowTaskbarWidget = true;
             TaskbarCustomX = -1;
             PreferLocalBackend = true;
@@ -59,7 +61,13 @@ namespace SalaryTrackerDesktop
                      loaded.WindowMode != ModeWallpaperLayer &&
                      loaded.WindowMode != ModeNormalWindow))
                 {
-                    loaded.WindowMode = ModeDesktopInteractive;
+                    loaded.WindowMode = ModeWallpaperLayer;
+                }
+                if (loaded.SettingsVersion < 2)
+                {
+                    loaded.WindowMode = ModeWallpaperLayer;
+                    loaded.SettingsVersion = 2;
+                    loaded.Save();
                 }
                 return loaded;
             }

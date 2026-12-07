@@ -84,12 +84,20 @@
       </template>
       <button class="btn btn-sm" @click="nextWallpaper">换壁纸</button>
       <button
-        v-if="isWinAppMode"
+        v-if="isWinAppMode && (winAppStatus.windowMode !== 'wallpaper_layer' || winAppStatus.isRaised)"
         class="btn btn-sm"
-        @click="sendWinAppCommand('setWindowMode', winAppStatus.windowMode === 'normal_window' ? 'desktop_interactive' : 'normal_window')"
-        title="在嵌入桌面底层与独立标准窗口之间切换"
+        @click="sendWinAppCommand('returnToWallpaper', true)"
+        title="沉回电脑桌面壁纸层，桌面图标浮在上方可点击"
       >
-        {{ winAppStatus.windowMode === 'normal_window' ? '贴回桌面' : '独立窗口' }}
+        📌 贴回壁纸底层
+      </button>
+      <button
+        v-else-if="isWinAppMode"
+        class="btn btn-sm"
+        @click="sendWinAppCommand('setWindowMode', 'normal_window')"
+        title="切换为独立标准窗口"
+      >
+        独立窗口
       </button>
       <button class="btn btn-primary btn-sm" @click="exitDesktopMode">完整顶部栏</button>
     </div>
@@ -583,19 +591,19 @@
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button
                 class="btn btn-sm"
-                :class="{ 'btn-primary': winAppStatus.windowMode === 'desktop_interactive' }"
-                @click="sendWinAppCommand('setWindowMode', 'desktop_interactive')"
-              >桌面可交互底层</button>
-              <button
-                class="btn btn-sm"
                 :class="{ 'btn-primary': winAppStatus.windowMode === 'wallpaper_layer' }"
                 @click="sendWinAppCommand('setWindowMode', 'wallpaper_layer')"
-              >纯壁纸最底层</button>
+              >🖼️ 纯壁纸底层（桌面图标可点·推荐）</button>
               <button
                 class="btn btn-sm"
                 :class="{ 'btn-primary': winAppStatus.windowMode === 'normal_window' }"
                 @click="sendWinAppCommand('setWindowMode', 'normal_window')"
               >独立标准窗口</button>
+              <button
+                class="btn btn-sm"
+                :class="{ 'btn-primary': winAppStatus.windowMode === 'desktop_interactive' }"
+                @click="sendWinAppCommand('setWindowMode', 'desktop_interactive')"
+              >桌面铺满交互</button>
               <button
                 class="btn btn-sm"
                 :class="{ 'btn-primary': winAppStatus.showTaskbarWidget }"
@@ -607,6 +615,9 @@
                 @click="sendWinAppCommand('toggleAutoStart', !winAppStatus.autoStart)"
               >{{ winAppStatus.autoStart ? '✓ 开机自启已开启' : '开启开机自启' }}</button>
             </div>
+          </div>
+          <div class="hint" style="margin-top: 8px;">
+            提示：贴回壁纸底层后，桌面软件图标会浮在上面随便双击；随时点底部任务栏小条或按 Alt+Shift+W 浮上来操作看板。
           </div>
         </div>
 
@@ -800,7 +811,8 @@ const desktopMode = ref(false)
 const desktopNavCollapsed = ref(false)
 const isWinAppMode = ref(false)
 const winAppStatus = ref({
-  windowMode: 'desktop_interactive',
+  windowMode: 'wallpaper_layer',
+  isRaised: false,
   showTaskbarWidget: true,
   autoStart: false
 })
@@ -1434,7 +1446,14 @@ function sendWinAppCommand(action, value) {
   const bridge = window.chrome?.webview
   if (!bridge || typeof bridge.postMessage !== 'function') return
   try {
-    if (action === 'setWindowMode') winAppStatus.value.windowMode = String(value)
+    if (action === 'setWindowMode') {
+      winAppStatus.value.windowMode = String(value)
+      winAppStatus.value.isRaised = false
+    }
+    if (action === 'returnToWallpaper') {
+      winAppStatus.value.windowMode = 'wallpaper_layer'
+      winAppStatus.value.isRaised = false
+    }
     if (action === 'toggleTaskbarWidget') winAppStatus.value.showTaskbarWidget = Boolean(value)
     if (action === 'toggleAutoStart') winAppStatus.value.autoStart = Boolean(value)
     bridge.postMessage(JSON.stringify({ type: 'cmd', action, value }))
