@@ -18,6 +18,26 @@
     <div class="bg-overlay" :style="{ '--bg-overlay-alpha': config?.skinConfig?.bgOverlayOpacity ?? 0 }"></div>
   </div>
 
+  <!-- 顶部温和里程碑解锁提醒气泡（不打断工作） -->
+  <div v-if="milestoneToast" class="milestone-toast" :style="themeCssVars">
+    <span>{{ milestoneToast.icon }} 解锁激励：赚到 ¥{{ milestoneToast.amount }}，{{ milestoneToast.text }}</span>
+    <button class="btn btn-primary btn-sm" @click="openGoalCelebration(milestoneToast); milestoneToast = null">庆祝解压</button>
+    <button class="btn btn-sm" @click="milestoneToast = null">×</button>
+  </div>
+
+  <!-- 治愈系庆祝与深呼吸解压弹窗 -->
+  <CelebrationModal
+    :visible="celebration.visible"
+    :icon="celebration.icon"
+    :badge-text="celebration.badgeText"
+    :title="celebration.title"
+    :subtitle="celebration.subtitle"
+    :quote="celebration.quote"
+    :sound-enabled="config?.soundEnabled ?? true"
+    :theme-vars="themeCssVars"
+    @close="celebration.visible = false"
+  />
+
   <!-- 纯享壁纸模式：只留极小悬浮数字与恢复按钮，全屏欣赏高清壁纸 -->
   <div v-if="pureWallpaperMode && loaded" class="glass-card pure-wallpaper-bar" :style="themeCssVars">
     <span style="font-family: monospace; font-weight: 800; color: var(--accent);">今日 ¥{{ formatFen(todayEarnedTotal) }}</span>
@@ -60,6 +80,7 @@
         <nav class="nav-tabs">
           <button class="nav-tab" :class="{ active: activePage === 'today' }" @click="activePage = 'today'">今日实时</button>
           <button class="nav-tab" :class="{ active: activePage === 'month' }" @click="activePage = 'month'">月度总览</button>
+          <button class="nav-tab" :class="{ active: activePage === 'finance' }" @click="activePage = 'finance'">算账与计划</button>
           <button class="nav-tab" :class="{ active: activePage === 'theme' }" @click="activePage = 'theme'">皮肤与风格</button>
           <button class="nav-tab" :class="{ active: activePage === 'settings' }" @click="activePage = 'settings'">工资与设置</button>
         </nav>
@@ -86,6 +107,9 @@
             <span v-else class="tag">今日休息日</span>
 
             <button class="btn btn-sm" @click="pureWallpaperMode = true" title="隐藏面板全屏看壁纸">纯享壁纸</button>
+            <button class="btn btn-sm" @click="toggleSound" :title="config.soundEnabled ? '关闭庆祝风铃声' : '开启庆祝风铃声'">
+              {{ config.soundEnabled ? '🔊' : '🔇' }}
+            </button>
           </div>
         </div>
 
@@ -98,7 +122,7 @@
       </div>
     </header>
 
-    <!-- 页面 1：极简今日实时（左：圆形薪资表盘时钟 | 中：通透留白露壁纸 | 右：上班秒表倒计时） -->
+    <!-- 页面 1：极简今日实时（左：圆形薪资表盘时钟 | 中：通透留白露壁纸 | 右：下班倒计时表盘时钟） -->
     <main v-if="activePage === 'today'" class="today-stage">
       <SalaryClockDial
         :today-earned-total="todayEarnedTotal"
@@ -125,39 +149,24 @@
       <!-- 中间通透留白区：专门留给高清壁纸主角 -->
       <div class="center-spacer"></div>
 
-      <!-- 右侧：上班时间秒表倒计时 -->
-      <section class="glass-card stopwatch-card">
-        <div class="section-head" style="margin-bottom: 0;">
-          <span class="section-title">上班秒表倒计时</span>
-          <span class="tag">{{ todayProgress.statusText }}</span>
-        </div>
-
-        <div class="stopwatch-main">
-          <div class="stopwatch-label">{{ stopwatchHeadline }}</div>
-          <div class="stopwatch-digits">{{ stopwatchDigits }}</div>
-        </div>
-
-        <div class="segment-countdown-list">
-          <div v-if="segmentCountdowns.length === 0" class="hint" style="text-align: center; padding: 16px 0;">
-            今日暂无工作时段安排
-          </div>
-          <div
-            v-for="(seg, idx) in segmentCountdowns"
-            :key="idx"
-            class="seg-row"
-            :class="{ active: seg.state === 'active', done: seg.state === 'done' }"
-          >
-            <div>
-              <div class="seg-name">{{ seg.label }}</div>
-              <div class="seg-time">{{ seg.startStr }} - {{ seg.endStr }}（{{ seg.durationLabel }}）</div>
-            </div>
-            <div class="seg-cd">{{ seg.countdownText }}</div>
-          </div>
-        </div>
-      </section>
+      <!-- 右侧：下班倒计时圆形表盘时钟 -->
+      <OffWorkClockDial
+        :headline="stopwatchHeadline"
+        :main-digits="stopwatchDigits"
+        :status-text="todayProgress.statusText"
+        :today-ratio="todayRatio"
+        :total-ms="todayProgress.totalMs"
+        :elapsed-ms="todayProgress.elapsedMs"
+        :is-work-day="todayInfo.isWorkDay"
+        :segments="segmentCountdowns"
+        :beijing-second="bj.second"
+        :beijing-ms="bj.ms"
+        :accent-color="currentStyle.accent"
+        :secondary-color="currentStyle.secondary"
+      />
     </main>
 
-    <!-- 页面 2：月度总览（本月总额、基础/签到/餐补/实习补贴明细、支持补签的出勤日历） -->
+    <!-- 页面 2：月度总览 -->
     <main v-if="activePage === 'month'" style="display: grid; gap: 18px;">
       <section class="glass-card">
         <div class="section-head">
@@ -167,7 +176,7 @@
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn btn-sm" @click="activePage = 'today'">返回表盘日薪 →</button>
-            <button class="btn btn-primary btn-sm" @click="activePage = 'settings'">调整月薪与补贴</button>
+            <button class="btn btn-primary btn-sm" @click="activePage = 'finance'">去月度算账与攒钱计划 →</button>
           </div>
         </div>
 
@@ -264,8 +273,19 @@
       </section>
     </main>
 
-    <!-- 页面 3：皮肤与风格（24 种风格 + 13 套宽屏高清动漫壁纸与清晰度调节） -->
+    <!-- 页面 3：算账与攒钱计划 -->
+    <FinanceAndPlansPage
+      v-if="activePage === 'finance'"
+      :config="config"
+      :live-projected-income="monthSummary.projectedTotal"
+      :current-month-key="`${bj.year}-${pad2(bj.month)}`"
+      @save="saveConfig"
+      @celebrate="triggerCelebration"
+    />
+
+    <!-- 页面 4：皮肤与风格（24 种风格 + 自定义壁纸接入 + 全球经典壁纸 TOP + 动漫漫威壁纸） -->
     <main v-if="activePage === 'theme'" style="display: grid; gap: 18px;">
+      <!-- 24 种界面风格 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
@@ -293,11 +313,64 @@
         </div>
       </section>
 
+      <!-- 我的自定义壁纸接入 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">动漫 / 漫威高清壁纸与通透度调节</div>
-            <div class="hint">背景默认零暗幕直接嵌入，想更清透可直接调低下方卡片浓度</div>
+            <div class="section-title">接入我自己的壁纸（本地上传 / 网址链接）</div>
+            <div class="hint">上传你自己的本地电脑/手机美图（自动压缩存入浏览器），或粘贴任何图片网址直接当背景</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input ref="localFileInput" type="file" accept="image/*" multiple style="display: none;" @change="onUploadLocalWallpapers" />
+            <button class="btn btn-primary btn-sm" @click="localFileInput?.click()">📁 上传本地图片</button>
+            <button
+              v-if="customWallpapersMerged.length"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': config.skinConfig.skinId === 'custom_user' }"
+              @click="selectSkin('custom_user')"
+            >
+              轮播我的壁纸 ({{ customWallpapersMerged.length }}张)
+            </button>
+          </div>
+        </div>
+
+        <!-- 粘贴网络图片链接接入 -->
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+          <input type="text" class="input" style="flex: 2; min-width: 220px;" v-model="newWallpaperUrl" placeholder="粘贴图片直链（例如：https://.../my-wallpaper.jpg）" />
+          <input type="text" class="input" style="flex: 1; min-width: 120px;" v-model="newWallpaperName" placeholder="起个名字（可选）" />
+          <button class="btn btn-primary btn-sm" @click="addCustomUrlWallpaper">🔗 接入网址壁纸</button>
+        </div>
+        <div v-if="customWpTip" class="hint" style="margin-bottom: 8px; color: var(--accent);">{{ customWpTip }}</div>
+
+        <div v-if="customWallpapersMerged.length === 0" class="hint">
+          暂无自定义壁纸，点击上方「📁 上传本地图片」或输入网络图片链接即可添加。
+        </div>
+        <div v-else class="wp-preview-row">
+          <div
+            v-for="(item, idx) in customWallpapersMerged"
+            :key="item.id"
+            style="position: relative;"
+          >
+            <div
+              class="wp-thumb"
+              :class="{ active: config.skinConfig.skinId === 'custom_user' && currentWallpaperIndex === idx }"
+              :style="{ backgroundImage: `url('${item.src}')` }"
+              @click="useCustomWallpaper(idx)"
+            ></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+              <span class="hint" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px;">{{ item.name }}</span>
+              <button class="btn btn-sm btn-danger" style="padding: 1px 6px; font-size: 10px;" @click="removeCustomWallpaper(item)">删</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 全球经典壁纸 TOP 精选 + 动漫与漫威主题 -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">系统默认高清壁纸库与通透度调节</div>
+            <div class="hint">包含全球高赞 TOP 壁纸精选 + 动漫与漫威主题，默认零暗幕直接嵌入</div>
           </div>
 
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
@@ -317,23 +390,47 @@
           </div>
         </div>
 
-        <div class="skin-grid">
-          <div
-            v-for="skin in skins"
-            :key="skin.id"
-            class="skin-card"
-            :class="{ active: config.skinConfig.skinId === skin.id }"
-            @click="selectSkin(skin.id)"
-          >
-            <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }"></div>
-            <div class="skin-info">
-              <div>{{ skin.name }}</div>
-              <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+        <!-- 分组1：全球经典 TOP 精选 -->
+        <div style="margin-bottom: 18px;">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🌍 全球经典壁纸 TOP 精选</div>
+          <div class="skin-grid">
+            <div
+              v-for="skin in globalSkins"
+              :key="skin.id"
+              class="skin-card"
+              :class="{ active: config.skinConfig.skinId === skin.id }"
+              @click="selectSkin(skin.id)"
+            >
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }"></div>
+              <div class="skin-info">
+                <div>{{ skin.name }}</div>
+                <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div v-if="currentWallpapers.length" style="margin-top: 16px;">
+        <!-- 分组2：动漫与漫威主题 -->
+        <div>
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🎨 动漫与漫威主题壁纸</div>
+          <div class="skin-grid">
+            <div
+              v-for="skin in animeSkins"
+              :key="skin.id"
+              class="skin-card"
+              :class="{ active: config.skinConfig.skinId === skin.id }"
+              @click="selectSkin(skin.id)"
+            >
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }"></div>
+              <div class="skin-info">
+                <div>{{ skin.name }}</div>
+                <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="currentWallpapers.length && config.skinConfig.skinId !== 'custom_user'" style="margin-top: 16px;">
           <div class="hint">点击固定选用「{{ currentSkin?.name }}」中的任意一张壁纸：</div>
           <div class="wp-preview-row">
             <div
@@ -349,7 +446,7 @@
       </section>
     </main>
 
-    <!-- 页面 4：工资与排班设置（日薪/月薪、餐补、实习补贴、上班时间、大小周） -->
+    <!-- 页面 5：工资与排班设置 -->
     <main v-if="activePage === 'settings'" style="display: grid; gap: 18px;">
       <section class="glass-card">
         <div class="section-head">
@@ -491,6 +588,8 @@
       :custom-monthly="config.customMonthlyIncentives || []"
       @add-goal="onAddGoal"
       @remove-goal="onRemoveGoal"
+      @celebrate-goal="openGoalCelebration"
+      @milestone-unlocked="onMilestoneUnlocked"
     />
   </div>
 </template>
@@ -498,12 +597,17 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { UI_STYLES } from './styles24.js'
+import { listLocalWallpapers, saveLocalWallpaperFile, deleteLocalWallpaper } from './utils/customWallpapers.js'
 import WeatherWidget from './components/WeatherWidget.vue'
 import SalaryClockDial from './components/SalaryClockDial.vue'
+import OffWorkClockDial from './components/OffWorkClockDial.vue'
 import MotivationWidget from './components/MotivationWidget.vue'
+import CelebrationModal from './components/CelebrationModal.vue'
+import FinanceAndPlansPage from './components/FinanceAndPlansPage.vue'
 
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
-const LOCAL_STORAGE_KEY = 'salary_tracker_pro_v3'
+const LOCAL_STORAGE_KEY = 'salary_tracker_pro_v4'
+const LEGACY_STORAGE_KEY = 'salary_tracker_pro_v3'
 const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const displayOrder = [1, 2, 3, 4, 5, 6, 0]
 
@@ -513,11 +617,21 @@ const loaded = ref(false)
 const backendAvailable = ref(false)
 const config = ref(null)
 const skins = ref([])
+const localWallpapers = ref([])
+const localFileInput = ref(null)
+const newWallpaperUrl = ref('')
+const newWallpaperName = ref('')
+const customWpTip = ref('')
+
 const todayDateKey = ref('')
 const todayIsWorkDay = ref(false)
 const checkedInToday = ref(false)
 const showCheckInModal = ref(false)
 const checkingIn = ref(false)
+
+const celebration = ref({ visible: false, icon: '🎉', badgeText: '', title: '', subtitle: '', quote: '' })
+const milestoneToast = ref(null)
+let toastTimer = null
 
 const clockOffsetMs = ref(0)
 const nowUtcMs = ref(Date.now())
@@ -790,13 +904,10 @@ const todayTargetTotal = computed(() => {
   return todayBaseTargetWage.value + todayBonus.value + todayMealAllowance.value + todayInternSubsidy.value
 })
 const todayRatio = computed(() => (todayProgress.value.totalMs > 0 ? todayProgress.value.elapsedMs / todayProgress.value.totalMs : 0))
-
-// 签到即刻全额落袋：一点击签到，表盘金额与本月总额立刻直接 +20.00 元！
 const todayEarnedTotal = computed(() => {
   if (!todayInfo.value.isWorkDay) return 0
   return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) * todayRatio.value + todayBonus.value
 })
-
 const perSecondRate = computed(() => {
   if (todayProgress.value.totalMs <= 0) return 0
   return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) / (todayProgress.value.totalMs / 1000)
@@ -824,9 +935,7 @@ const monthSummary = computed(() => {
     const dBonus = info.isWorkDay ? getDateCheckInBonus(key) : 0
     const dBase = info.isWorkDay ? getDayBaseTargetWage(dMs) : 0
 
-    if (info.isWorkDay) {
-      projectedTotal += dBase + dBonus + dailyMeal + dailyIntern
-    }
+    if (info.isWorkDay) projectedTotal += dBase + dBonus + dailyMeal + dailyIntern
     if (d < b.day && info.isWorkDay) {
       completedDays++
       completedBase += dBase
@@ -846,30 +955,25 @@ const monthSummary = computed(() => {
   const earnedCheckInBonus = completedBonus + (todayInfo.value.isWorkDay ? todayBonus.value : 0)
   const adj = Number(config.value?.monthAdjustment || 0)
 
-  const earnedNow = baseEarnedNow + mealEarnedNow + internEarnedNow + earnedCheckInBonus + adj
-  const workedHoursNow = (completedMs + todayProgress.value.elapsedMs) / 3600000
-
   return {
     completedDays,
     workedDaysDisplay: todayInfo.value.isWorkDay ? `${completedDays + 1} / ${monthTotalWorkDays.value}` : `${completedDays} / ${monthTotalWorkDays.value}`,
-    earnedNow,
+    earnedNow: baseEarnedNow + mealEarnedNow + internEarnedNow + earnedCheckInBonus + adj,
     projectedTotal: projectedTotal + adj,
     baseEarnedNow,
     mealEarnedNow,
     internEarnedNow,
     earnedCheckInBonus,
-    workedHoursNow,
+    workedHoursNow: (completedMs + todayProgress.value.elapsedMs) / 3600000,
     todayOrdinal
   }
 })
 
 const thisWeekType = computed(() => isBigWeekForConfig(config.value, bj.value.year, bj.value.month, bj.value.day) ? 'big' : 'small')
-
 const calendarLeadingBlanks = computed(() => {
   const wd = getWeekdayOfDate(bj.value.year, bj.value.month, 1)
   return wd === 0 ? 6 : wd - 1
 })
-
 const calendarDays = computed(() => {
   const { year, month, day } = bj.value
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -899,9 +1003,22 @@ const calendarDays = computed(() => {
   return list
 })
 
-// 24 种风格与壁纸
+// 皮肤与自定义壁纸合并
+const globalSkins = computed(() => skins.value.filter(s => s.group === 'global'))
+const animeSkins = computed(() => skins.value.filter(s => s.group !== 'global'))
+const customWallpapersMerged = computed(() => {
+  const locals = localWallpapers.value.map(x => ({ id: x.id, name: x.name, src: x.dataUrl, isLocal: true }))
+  const urls = (config.value?.customWallpaperUrls || []).map((x, idx) => ({ id: x.id, name: x.name || '网络壁纸', src: x.url, isLocal: false, urlIndex: idx }))
+  return [...locals, ...urls]
+})
+
 const currentStyle = computed(() => UI_STYLES.find(s => s.id === config.value?.skinConfig?.styleId) || UI_STYLES[0])
-const currentSkin = computed(() => skins.value.find(s => s.id === config.value?.skinConfig?.skinId) || skins.value[0])
+const currentSkin = computed(() => {
+  if (config.value?.skinConfig?.skinId === 'custom_user') {
+    return { id: 'custom_user', name: '我的自定义壁纸', wallpapers: customWallpapersMerged.value.map(x => x.src) }
+  }
+  return skins.value.find(s => s.id === config.value?.skinConfig?.skinId) || skins.value[0]
+})
 const currentWallpapers = computed(() => currentSkin.value?.wallpapers || [])
 
 const themeCssVars = computed(() => {
@@ -969,6 +1086,108 @@ function selectStyle(styleId) {
   saveConfig()
 }
 
+async function onUploadLocalWallpapers(e) {
+  const files = Array.from(e.target.files || [])
+  if (!files.length) return
+  customWpTip.value = '正在压缩并导入壁纸...'
+  for (const f of files) {
+    try {
+      await saveLocalWallpaperFile(f)
+    } catch {
+      customWpTip.value = '部分文件格式不支持，已跳过'
+    }
+  }
+  localWallpapers.value = await listLocalWallpapers()
+  config.value.skinConfig.skinId = 'custom_user'
+  currentWallpaperIndex.value = 0
+  if (currentWallpapers.value.length) applyWallpaperUrl(currentWallpapers.value[0])
+  restartCarousel()
+  saveConfig()
+  customWpTip.value = '本地壁纸已成功接入并设为当前背景！'
+  e.target.value = ''
+}
+
+function addCustomUrlWallpaper() {
+  const u = newWallpaperUrl.value.trim()
+  if (!u || (!u.startsWith('http://') && !u.startsWith('https://') && !u.startsWith('data:image/'))) {
+    customWpTip.value = '请输入有效的图片链接（以 http:// 或 https:// 开头）'
+    return
+  }
+  customWpTip.value = '正在校验图片链接...'
+  const img = new Image()
+  img.onload = () => {
+    if (!config.value.customWallpaperUrls) config.value.customWallpaperUrls = []
+    config.value.customWallpaperUrls.unshift({
+      id: 'url_' + Date.now(),
+      name: newWallpaperName.value.trim() || '网络美图',
+      url: u
+    })
+    newWallpaperUrl.value = ''
+    newWallpaperName.value = ''
+    config.value.skinConfig.skinId = 'custom_user'
+    currentWallpaperIndex.value = localWallpapers.value.length
+    applyWallpaperUrl(u)
+    restartCarousel()
+    saveConfig()
+    customWpTip.value = '网络壁纸链接接入成功，已为你设为当前背景！'
+  }
+  img.onerror = () => {
+    customWpTip.value = '该图片链接无法在浏览器加载（可能存在防盗链或地址不是图片文件），请换一个链接或使用本地上传。'
+  }
+  img.src = u
+}
+
+function useCustomWallpaper(idx) {
+  config.value.skinConfig.skinId = 'custom_user'
+  currentWallpaperIndex.value = idx
+  applyWallpaperUrl(customWallpapersMerged.value[idx]?.src)
+  restartCarousel()
+  saveConfig()
+}
+
+async function removeCustomWallpaper(item) {
+  if (item.isLocal) {
+    await deleteLocalWallpaper(item.id)
+    localWallpapers.value = await listLocalWallpapers()
+  } else {
+    config.value.customWallpaperUrls.splice(item.urlIndex, 1)
+    saveConfig()
+  }
+  if (config.value.skinConfig.skinId === 'custom_user') {
+    if (customWallpapersMerged.value.length === 0) selectSkin('maltese')
+    else {
+      currentWallpaperIndex.value = 0
+      applyWallpaperUrl(customWallpapersMerged.value[0].src)
+    }
+  }
+}
+
+// 激励弹窗与轻提醒控制
+function triggerCelebration(payload) {
+  celebration.value = { visible: true, ...payload }
+}
+
+function openGoalCelebration(goal) {
+  triggerCelebration({
+    icon: goal.icon || '🎉',
+    badgeText: '开心消费目标已达成',
+    title: `赚到 ¥${goal.amount}，${goal.text}`,
+    subtitle: '打工人专属正向多巴胺补给站',
+    quote: '工作再累，也要把赚到的每一块钱变成让自己开心的小确幸呀！现在深呼吸，给自己点个赞 ✨'
+  })
+}
+
+function onMilestoneUnlocked(goal) {
+  milestoneToast.value = goal
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { milestoneToast.value = null }, 8000)
+}
+
+function toggleSound() {
+  config.value.soundEnabled = !config.value.soundEnabled
+  saveConfig()
+}
+
 function fillPastMonthCheckIns(cfg) {
   const b = getBeijingParts(Date.now())
   const bonus = Number(cfg.checkInBonus || 20)
@@ -1005,6 +1224,25 @@ function createDefaultConfig() {
     weatherLon: 116.4074,
     customDailyIncentives: [],
     customMonthlyIncentives: [],
+    soundEnabled: true,
+    budgetConfig: {
+      useLiveIncome: true,
+      manualMonthlyIncome: 7000,
+      targetMonthlySaving: 2500,
+      expenses: [
+        { id: 'exp_rent', name: '房租住宿', icon: '🏠', amount: 2000, color: '#38bdf8' },
+        { id: 'exp_traffic', name: '交通出行', icon: '🚇', amount: 500, color: '#a78bfa' },
+        { id: 'exp_life', name: '日常餐饮生活费', icon: '🍜', amount: 2000, color: '#fb923c' },
+        { id: 'exp_other', name: '休闲购物备用', icon: '🛍️', amount: 0, color: '#f472b6' }
+      ]
+    },
+    monthlyLedgers: [],
+    savingsPlans: [
+      { id: 'plan_eu', name: '攒够 1w 去欧洲旅游', icon: '✈️', targetAmount: 10000, savedAmount: 2500, celebrated: false },
+      { id: 'plan_eye', name: '做近视激光手术摘掉眼镜', icon: '👓', targetAmount: 15000, savedAmount: 1500, celebrated: false },
+      { id: 'plan_trip', name: '国内治愈海边短途旅游', icon: '🚄', targetAmount: 2000, savedAmount: 800, celebrated: false }
+    ],
+    customWallpaperUrls: [],
     schedules: {
       1: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
       2: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }],
@@ -1025,25 +1263,37 @@ function createDefaultConfig() {
       bgOverlayOpacity: 0
     }
   }
-  // 自动为本月今天之前的历史工作日补齐签到金额（+20元/天）
   fillPastMonthCheckIns(cfg)
   return cfg
 }
 
+function mergeWithDefaults(parsed) {
+  const def = createDefaultConfig()
+  return {
+    ...def,
+    ...parsed,
+    schedules: { ...def.schedules, ...(parsed.schedules || {}) },
+    dayOverrides: parsed.dayOverrides || {},
+    checkInRecords: parsed.checkInRecords || {},
+    skinConfig: { ...def.skinConfig, ...(parsed.skinConfig || {}) },
+    budgetConfig: {
+      ...def.budgetConfig,
+      ...(parsed.budgetConfig || {}),
+      expenses: parsed.budgetConfig?.expenses || def.budgetConfig.expenses
+    },
+    monthlyLedgers: parsed.monthlyLedgers || def.monthlyLedgers,
+    savingsPlans: parsed.savingsPlans || def.savingsPlans,
+    customWallpaperUrls: parsed.customWallpaperUrls || []
+  }
+}
+
 function loadLocalConfig() {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
     if (!raw) return createDefaultConfig()
-    const parsed = JSON.parse(raw)
-    const def = createDefaultConfig()
-    return {
-      ...def,
-      ...parsed,
-      schedules: { ...def.schedules, ...(parsed.schedules || {}) },
-      dayOverrides: parsed.dayOverrides || {},
-      checkInRecords: parsed.checkInRecords || {},
-      skinConfig: { ...def.skinConfig, ...(parsed.skinConfig || {}) }
-    }
+    const merged = mergeWithDefaults(JSON.parse(raw))
+    fillPastMonthCheckIns(merged)
+    return merged
   } catch {
     return createDefaultConfig()
   }
@@ -1054,6 +1304,7 @@ function saveLocalConfig() {
 }
 
 async function fetchInitData() {
+  localWallpapers.value = await listLocalWallpapers()
   const isStaticHost = window.location.hostname.endsWith('github.io') || window.location.protocol === 'file:'
   try {
     if (isStaticHost) throw new Error('static')
@@ -1064,8 +1315,7 @@ async function fetchInitData() {
         ...s,
         wallpapers: (s.wallpapers || []).map(w => (w.startsWith('/') ? w.slice(1) : w))
       }))
-      const def = createDefaultConfig()
-      config.value = { ...def, ...stateData.config, skinConfig: { ...def.skinConfig, ...(stateData.config?.skinConfig || {}) } }
+      config.value = mergeWithDefaults(stateData.config || {})
       todayDateKey.value = stateData.todayDateKey
       todayIsWorkDay.value = stateData.todayIsWorkDay
       checkedInToday.value = stateData.checkedInToday
@@ -1105,7 +1355,7 @@ async function saveConfig() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config.value)
     })
-    config.value = await res.json()
+    config.value = mergeWithDefaults(await res.json())
   } else {
     saveLocalConfig()
     const b = getBeijingParts(Date.now())
@@ -1121,7 +1371,7 @@ async function doCheckIn() {
       const res = await fetch('./api/checkin', { method: 'POST' })
       const data = await res.json()
       if (data.success) {
-        config.value = data.config
+        config.value = mergeWithDefaults(data.config)
         checkedInToday.value = true
         showCheckInModal.value = false
       }
@@ -1134,6 +1384,13 @@ async function doCheckIn() {
       checkedInToday.value = true
       showCheckInModal.value = false
     }
+    triggerCelebration({
+      icon: '☀️',
+      badgeText: '工作日元气签到成功',
+      title: `今日日薪直接 +${Math.round(config.value.checkInBonus || 20)} 元！`,
+      subtitle: '已实时计入你的表盘与本月总额中',
+      quote: '又是努力生活的一天，先深呼吸放松一下肩膀，慢慢来，今天也要开心摸鱼、稳稳赚钱呀 ✨'
+    })
   } finally {
     checkingIn.value = false
   }
@@ -1143,17 +1400,10 @@ async function toggleDayCheckIn(dateKey) {
   if (backendAvailable.value) {
     const res = await fetch(`./api/checkin/toggle/${dateKey}`, { method: 'POST' })
     const data = await res.json()
-    if (data.success) config.value = data.config
+    if (data.success) config.value = mergeWithDefaults(data.config)
   } else {
-    if (config.value.checkInRecords[dateKey]?.checkedIn) {
-      delete config.value.checkInRecords[dateKey]
-    } else {
-      config.value.checkInRecords[dateKey] = {
-        checkedIn: true,
-        bonusAmount: Number(config.value.checkInBonus || 20),
-        checkInTime: `${dateKey} 09:00:00`
-      }
-    }
+    if (config.value.checkInRecords[dateKey]?.checkedIn) delete config.value.checkInRecords[dateKey]
+    else config.value.checkInRecords[dateKey] = { checkedIn: true, bonusAmount: Number(config.value.checkInBonus || 20), checkInTime: `${dateKey} 09:00:00` }
     saveLocalConfig()
   }
   checkedInToday.value = Boolean(config.value.checkInRecords?.[todayDateKey.value]?.checkedIn)
@@ -1162,7 +1412,7 @@ async function toggleDayCheckIn(dateKey) {
 async function backfillMonthCheckIns() {
   if (backendAvailable.value) {
     const res = await fetch('./api/checkin/backfill', { method: 'POST' })
-    config.value = await res.json()
+    config.value = mergeWithDefaults(await res.json())
   } else {
     fillPastMonthCheckIns(config.value)
     saveLocalConfig()
@@ -1172,7 +1422,7 @@ async function backfillMonthCheckIns() {
 async function resetDefault() {
   if (backendAvailable.value) {
     const res = await fetch('./api/reset', { method: 'POST' })
-    config.value = await res.json()
+    config.value = mergeWithDefaults(await res.json())
   } else {
     config.value = createDefaultConfig()
     saveLocalConfig()
@@ -1250,5 +1500,6 @@ onMounted(() => {
 onUnmounted(() => {
   if (rafId) cancelAnimationFrame(rafId)
   if (carouselTimer) clearInterval(carouselTimer)
+  if (toastTimer) clearTimeout(toastTimer)
 })
 </script>

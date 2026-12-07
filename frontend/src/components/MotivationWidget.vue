@@ -58,14 +58,25 @@
             :class="{ done: currentAmount >= item.amount }"
           >
             <span>{{ currentAmount >= item.amount ? '✅' : '⏳' }} {{ item.icon }} ¥{{ item.amount }} · {{ item.text }}</span>
-            <button
-              v-if="item.isCustom"
-              class="btn btn-sm btn-danger"
-              style="padding: 1px 6px; font-size: 11px;"
-              @click="$emit('remove-goal', { mode: tab, index: item.customIndex })"
-            >
-              删
-            </button>
+            <div style="display: flex; gap: 4px;">
+              <button
+                v-if="currentAmount >= item.amount"
+                class="btn btn-sm"
+                style="padding: 1px 6px; font-size: 11px;"
+                @click="$emit('celebrate-goal', item)"
+                title="重温解压鼓励"
+              >
+                ✨
+              </button>
+              <button
+                v-if="item.isCustom"
+                class="btn btn-sm btn-danger"
+                style="padding: 1px 6px; font-size: 11px;"
+                @click="$emit('remove-goal', { mode: tab, index: item.customIndex })"
+              >
+                删
+              </button>
+            </div>
           </div>
         </div>
 
@@ -80,7 +91,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const DEFAULT_DAILY_GOALS = [
   { amount: 5, icon: '🥤', text: '买一杯蜜雪冰城冰鲜柠檬水' },
@@ -112,7 +123,7 @@ const props = defineProps({
   customMonthly: { type: Array, default: () => [] }
 })
 
-const emit = defineEmits(['add-goal', 'remove-goal'])
+const emit = defineEmits(['add-goal', 'remove-goal', 'celebrate-goal', 'milestone-unlocked'])
 
 const tab = ref('daily')
 const collapsed = ref(false)
@@ -139,6 +150,27 @@ const latestUnlocked = computed(() => {
 })
 
 const nextGoal = computed(() => activeGoals.value.find(g => currentAmount.value < g.amount) || null)
+
+// 监测实时金额跨越里程碑，温和触发解压提醒（忽略首次加载时已经解锁的旧目标）
+let initializedDaily = false
+let lastDailyAmount = 0
+watch(
+  () => props.todayEarned,
+  (val) => {
+    if (!initializedDaily) {
+      initializedDaily = true
+      lastDailyAmount = val
+      return
+    }
+    const allDaily = [...DEFAULT_DAILY_GOALS, ...(props.customDaily || [])].sort((a, b) => a.amount - b.amount)
+    for (const g of allDaily) {
+      if (lastDailyAmount < g.amount && val >= g.amount) {
+        emit('milestone-unlocked', g)
+      }
+    }
+    lastDailyAmount = val
+  }
+)
 
 function formatFen(val) {
   return (Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100).toFixed(2)

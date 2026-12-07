@@ -45,6 +45,142 @@ public class SalaryConfig {
         public void setCheckInTime(String checkInTime) { this.checkInTime = checkInTime; }
     }
 
+    public static class ExpenseItem {
+        private String id;
+        private String name;
+        private String icon;
+        private double amount;
+        private String color;
+
+        public ExpenseItem() {}
+
+        public ExpenseItem(String id, String name, String icon, double amount, String color) {
+            this.id = id;
+            this.name = name;
+            this.icon = icon;
+            this.amount = amount;
+            this.color = color;
+        }
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getIcon() { return icon; }
+        public void setIcon(String icon) { this.icon = icon; }
+        public double getAmount() { return amount; }
+        public void setAmount(double amount) { this.amount = amount; }
+        public String getColor() { return color; }
+        public void setColor(String color) { this.color = color; }
+    }
+
+    public static class BudgetConfig {
+        private boolean useLiveIncome = true;
+        private double manualMonthlyIncome = 7000.0;
+        private double targetMonthlySaving = 2500.0;
+        private List<ExpenseItem> expenses = new ArrayList<>();
+
+        public boolean isUseLiveIncome() { return useLiveIncome; }
+        public void setUseLiveIncome(boolean useLiveIncome) { this.useLiveIncome = useLiveIncome; }
+        public double getManualMonthlyIncome() { return manualMonthlyIncome; }
+        public void setManualMonthlyIncome(double manualMonthlyIncome) { this.manualMonthlyIncome = manualMonthlyIncome; }
+        public double getTargetMonthlySaving() { return targetMonthlySaving; }
+        public void setTargetMonthlySaving(double targetMonthlySaving) { this.targetMonthlySaving = targetMonthlySaving; }
+        public List<ExpenseItem> getExpenses() { return expenses; }
+        public void setExpenses(List<ExpenseItem> expenses) { this.expenses = expenses; }
+    }
+
+    public static class MonthlyLedger {
+        private String monthKey;
+        private double income;
+        private double totalExpense;
+        private double actualSaved;
+        private double targetSaved;
+        private boolean achieved;
+        private String note;
+
+        public MonthlyLedger() {}
+
+        public MonthlyLedger(String monthKey, double income, double totalExpense, double actualSaved, double targetSaved, boolean achieved, String note) {
+            this.monthKey = monthKey;
+            this.income = income;
+            this.totalExpense = totalExpense;
+            this.actualSaved = actualSaved;
+            this.targetSaved = targetSaved;
+            this.achieved = achieved;
+            this.note = note;
+        }
+
+        public String getMonthKey() { return monthKey; }
+        public void setMonthKey(String monthKey) { this.monthKey = monthKey; }
+        public double getIncome() { return income; }
+        public void setIncome(double income) { this.income = income; }
+        public double getTotalExpense() { return totalExpense; }
+        public void setTotalExpense(double totalExpense) { this.totalExpense = totalExpense; }
+        public double getActualSaved() { return actualSaved; }
+        public void setActualSaved(double actualSaved) { this.actualSaved = actualSaved; }
+        public double getTargetSaved() { return targetSaved; }
+        public void setTargetSaved(double targetSaved) { this.targetSaved = targetSaved; }
+        public boolean isAchieved() { return achieved; }
+        public void setAchieved(boolean achieved) { this.achieved = achieved; }
+        public String getNote() { return note; }
+        public void setNote(String note) { this.note = note; }
+    }
+
+    public static class SavingsPlan {
+        private String id;
+        private String name;
+        private String icon;
+        private double targetAmount;
+        private double savedAmount;
+        private boolean celebrated;
+
+        public SavingsPlan() {}
+
+        public SavingsPlan(String id, String name, String icon, double targetAmount, double savedAmount, boolean celebrated) {
+            this.id = id;
+            this.name = name;
+            this.icon = icon;
+            this.targetAmount = targetAmount;
+            this.savedAmount = savedAmount;
+            this.celebrated = celebrated;
+        }
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getIcon() { return icon; }
+        public void setIcon(String icon) { this.icon = icon; }
+        public double getTargetAmount() { return targetAmount; }
+        public void setTargetAmount(double targetAmount) { this.targetAmount = targetAmount; }
+        public double getSavedAmount() { return savedAmount; }
+        public void setSavedAmount(double savedAmount) { this.savedAmount = savedAmount; }
+        public boolean isCelebrated() { return celebrated; }
+        public void setCelebrated(boolean celebrated) { this.celebrated = celebrated; }
+    }
+
+    public static class CustomWallpaperItem {
+        private String id;
+        private String name;
+        private String url;
+
+        public CustomWallpaperItem() {}
+
+        public CustomWallpaperItem(String id, String name, String url) {
+            this.id = id;
+            this.name = name;
+            this.url = url;
+        }
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getUrl() { return url; }
+        public void setUrl(String url) { this.url = url; }
+    }
+
     public static class IncentiveItem {
         private double amount;
         private String icon;
@@ -138,6 +274,13 @@ public class SalaryConfig {
     private List<IncentiveItem> customDailyIncentives = new ArrayList<>();
     private List<IncentiveItem> customMonthlyIncentives = new ArrayList<>();
 
+    // 算账系统与攒钱计划配置
+    private BudgetConfig budgetConfig = new BudgetConfig();
+    private List<MonthlyLedger> monthlyLedgers = new ArrayList<>();
+    private List<SavingsPlan> savingsPlans = new ArrayList<>();
+    private List<CustomWallpaperItem> customWallpaperUrls = new ArrayList<>();
+    private boolean soundEnabled = true;
+
     public String getPayMode() { return payMode; }
     public void setPayMode(String payMode) { this.payMode = payMode; }
     public double getDailyWage() { return dailyWage; }
@@ -184,6 +327,16 @@ public class SalaryConfig {
     public void setCustomDailyIncentives(List<IncentiveItem> customDailyIncentives) { this.customDailyIncentives = customDailyIncentives; }
     public List<IncentiveItem> getCustomMonthlyIncentives() { return customMonthlyIncentives; }
     public void setCustomMonthlyIncentives(List<IncentiveItem> customMonthlyIncentives) { this.customMonthlyIncentives = customMonthlyIncentives; }
+    public BudgetConfig getBudgetConfig() { return budgetConfig; }
+    public void setBudgetConfig(BudgetConfig budgetConfig) { this.budgetConfig = budgetConfig; }
+    public List<MonthlyLedger> getMonthlyLedgers() { return monthlyLedgers; }
+    public void setMonthlyLedgers(List<MonthlyLedger> monthlyLedgers) { this.monthlyLedgers = monthlyLedgers; }
+    public List<SavingsPlan> getSavingsPlans() { return savingsPlans; }
+    public void setSavingsPlans(List<SavingsPlan> savingsPlans) { this.savingsPlans = savingsPlans; }
+    public List<CustomWallpaperItem> getCustomWallpaperUrls() { return customWallpaperUrls; }
+    public void setCustomWallpaperUrls(List<CustomWallpaperItem> customWallpaperUrls) { this.customWallpaperUrls = customWallpaperUrls; }
+    public boolean isSoundEnabled() { return soundEnabled; }
+    public void setSoundEnabled(boolean soundEnabled) { this.soundEnabled = soundEnabled; }
 
     public static List<TimeSlot> copySlots(List<TimeSlot> src) {
         List<TimeSlot> res = new ArrayList<>();

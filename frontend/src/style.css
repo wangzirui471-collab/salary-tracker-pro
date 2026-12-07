@@ -236,13 +236,34 @@ body {
   border-radius: 8px;
 }
 
-/* 极简主页：左右通透留白布局，大面积透出壁纸 */
+/* 极简主页：左右双表盘对称留白布局，大片透出壁纸 */
 .today-stage {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) minmax(20px, 1fr) minmax(300px, 390px);
+  grid-template-columns: minmax(320px, 410px) minmax(20px, 1fr) minmax(320px, 410px);
   gap: 20px;
   align-items: start;
   margin-top: 8px;
+}
+
+/* 顶部温和里程碑飘窗气泡 */
+.milestone-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(var(--card-rgb), 0.92);
+  border: 1px solid var(--accent);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.38);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  backdrop-filter: blur(14px);
 }
 
 .center-spacer {

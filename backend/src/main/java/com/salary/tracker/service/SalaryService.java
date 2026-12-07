@@ -248,6 +248,13 @@ public class SalaryService {
         map.put(0, new ArrayList<>());
         c.setSchedules(map);
 
+        // 初始化默认算账与攒钱计划
+        c.setBudgetConfig(createDefaultBudgetConfig());
+        c.setSavingsPlans(createDefaultSavingsPlans());
+        c.setMonthlyLedgers(new ArrayList<>());
+        c.setCustomWallpaperUrls(new ArrayList<>());
+        c.setSoundEnabled(true);
+
         // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
         LocalDate firstDay = today.withDayOfMonth(1);
         for (LocalDate d = firstDay; d.isBefore(today); d = d.plusDays(1)) {
@@ -275,7 +282,34 @@ public class SalaryService {
             cfg.setWeatherLat(39.9042);
             cfg.setWeatherLon(116.4074);
         }
+        if (cfg.getBudgetConfig() == null) cfg.setBudgetConfig(createDefaultBudgetConfig());
+        if (cfg.getBudgetConfig().getExpenses() == null) cfg.getBudgetConfig().setExpenses(createDefaultBudgetConfig().getExpenses());
+        if (cfg.getMonthlyLedgers() == null) cfg.setMonthlyLedgers(new ArrayList<>());
+        if (cfg.getSavingsPlans() == null) cfg.setSavingsPlans(createDefaultSavingsPlans());
+        if (cfg.getCustomWallpaperUrls() == null) cfg.setCustomWallpaperUrls(new ArrayList<>());
         if (cfg.getCheckInBonus() <= 0) cfg.setCheckInBonus(20.0);
+    }
+
+    private SalaryConfig.BudgetConfig createDefaultBudgetConfig() {
+        SalaryConfig.BudgetConfig b = new SalaryConfig.BudgetConfig();
+        b.setUseLiveIncome(true);
+        b.setManualMonthlyIncome(7000.0);
+        b.setTargetMonthlySaving(2500.0);
+        b.setExpenses(new ArrayList<>(Arrays.asList(
+                new SalaryConfig.ExpenseItem("exp_rent", "房租住宿", "🏠", 2000.0, "#38bdf8"),
+                new SalaryConfig.ExpenseItem("exp_traffic", "交通出行", "🚇", 500.0, "#a78bfa"),
+                new SalaryConfig.ExpenseItem("exp_life", "日常餐饮生活费", "🍜", 2000.0, "#fb923c"),
+                new SalaryConfig.ExpenseItem("exp_other", "休闲购物备用", "🛍️", 0.0, "#f472b6")
+        )));
+        return b;
+    }
+
+    private List<SalaryConfig.SavingsPlan> createDefaultSavingsPlans() {
+        return new ArrayList<>(Arrays.asList(
+                new SalaryConfig.SavingsPlan("plan_eu", "攒够 1w 去欧洲旅游", "✈️", 10000.0, 2500.0, false),
+                new SalaryConfig.SavingsPlan("plan_eye", "做近视激光手术摘掉眼镜", "👓", 15000.0, 1500.0, false),
+                new SalaryConfig.SavingsPlan("plan_trip", "国内治愈海边短途旅游", "🚄", 2000.0, 800.0, false)
+        ));
     }
 
     private void save() {

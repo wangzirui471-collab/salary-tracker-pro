@@ -1,186 +1,280 @@
 [
   {
+    "id": "global_toplist",
+    "name": "全球高赞壁纸榜 TOP",
+    "category": "全球经典",
+    "group": "global",
+    "accentColor": "#38bdf8",
+    "secondaryColor": "#fbbf24",
+    "badgeText": "年度精选",
+    "wallpapers": [
+      "wallpapers/global_toplist/bg_1.jpg?v=5",
+      "wallpapers/global_toplist/bg_2.png?v=5",
+      "wallpapers/global_toplist/bg_3.jpg?v=5",
+      "wallpapers/global_toplist/bg_4.jpg?v=5",
+      "wallpapers/global_toplist/bg_5.jpg?v=5",
+      "wallpapers/global_toplist/bg_6.png?v=5"
+    ]
+  },
+  {
+    "id": "global_nature",
+    "name": "经典自然风光（旷野山湖）",
+    "category": "全球经典",
+    "group": "global",
+    "accentColor": "#34d399",
+    "secondaryColor": "#38bdf8",
+    "badgeText": "呼吸感大片",
+    "wallpapers": [
+      "wallpapers/global_nature/bg_1.jpg?v=5",
+      "wallpapers/global_nature/bg_2.jpg?v=5",
+      "wallpapers/global_nature/bg_3.jpg?v=5",
+      "wallpapers/global_nature/bg_4.jpg?v=5",
+      "wallpapers/global_nature/bg_5.jpg?v=5"
+    ]
+  },
+  {
+    "id": "global_ghibli",
+    "name": "宫崎骏与新海诚云海",
+    "category": "全球经典",
+    "group": "global",
+    "accentColor": "#60a5fa",
+    "secondaryColor": "#34d399",
+    "badgeText": "治愈动画",
+    "wallpapers": [
+      "wallpapers/global_ghibli/bg_1.jpg?v=5",
+      "wallpapers/global_ghibli/bg_2.jpg?v=5",
+      "wallpapers/global_ghibli/bg_3.jpg?v=5",
+      "wallpapers/global_ghibli/bg_4.jpg?v=5",
+      "wallpapers/global_ghibli/bg_5.jpg?v=5"
+    ]
+  },
+  {
+    "id": "global_space",
+    "name": "星际穿越与极光星空",
+    "category": "全球经典",
+    "group": "global",
+    "accentColor": "#a78bfa",
+    "secondaryColor": "#38bdf8",
+    "badgeText": "深邃宇宙",
+    "wallpapers": [
+      "wallpapers/global_space/bg_1.jpg?v=5",
+      "wallpapers/global_space/bg_2.png?v=5",
+      "wallpapers/global_space/bg_3.png?v=5",
+      "wallpapers/global_space/bg_4.jpg?v=5",
+      "wallpapers/global_space/bg_5.jpg?v=5"
+    ]
+  },
+  {
+    "id": "global_cyber_art",
+    "name": "赛博雨夜与浮世绘极简",
+    "category": "全球经典",
+    "group": "global",
+    "accentColor": "#f43f5e",
+    "secondaryColor": "#22d3ee",
+    "badgeText": "艺术美学",
+    "wallpapers": [
+      "wallpapers/global_cyber_art/bg_1.jpg?v=5",
+      "wallpapers/global_cyber_art/bg_2.jpg?v=5",
+      "wallpapers/global_cyber_art/bg_3.jpg?v=5",
+      "wallpapers/global_cyber_art/bg_4.jpg?v=5",
+      "wallpapers/global_cyber_art/bg_5.png?v=5"
+    ]
+  },
+  {
     "id": "maltese",
     "name": "线条小狗",
     "category": "治愈萌宠",
+    "group": "anime",
     "accentColor": "#fbbf24",
     "secondaryColor": "#f472b6",
     "badgeText": "软萌日常",
     "wallpapers": [
-      "wallpapers/maltese/bg_1.jpg?v=4",
-      "wallpapers/maltese/bg_2.jpg?v=4",
-      "wallpapers/maltese/bg_3.jpg?v=4"
+      "wallpapers/maltese/bg_1.jpg?v=5",
+      "wallpapers/maltese/bg_2.jpg?v=5",
+      "wallpapers/maltese/bg_3.jpg?v=5"
     ]
   },
   {
     "id": "shinchan",
     "name": "蜡笔小新",
     "category": "经典动漫",
+    "group": "anime",
     "accentColor": "#f43f5e",
     "secondaryColor": "#fbbf24",
     "badgeText": "春日部防卫队",
     "wallpapers": [
-      "wallpapers/shinchan/bg_1.jpg?v=4",
-      "wallpapers/shinchan/bg_2.jpg?v=4",
-      "wallpapers/shinchan/bg_3.jpg?v=4",
-      "wallpapers/shinchan/bg_4.jpg?v=4"
+      "wallpapers/shinchan/bg_1.jpg?v=5",
+      "wallpapers/shinchan/bg_2.jpg?v=5",
+      "wallpapers/shinchan/bg_3.jpg?v=5",
+      "wallpapers/shinchan/bg_4.jpg?v=5"
     ]
   },
   {
     "id": "gugugaga",
     "name": "咕咕嘎嘎",
     "category": "二次元热梗",
+    "group": "anime",
     "accentColor": "#38bdf8",
     "secondaryColor": "#818cf8",
     "badgeText": "企鹅高松灯",
     "wallpapers": [
-      "wallpapers/gugugaga/bg_1.jpg?v=4",
-      "wallpapers/gugugaga/bg_2.png?v=4",
-      "wallpapers/gugugaga/bg_3.png?v=4",
-      "wallpapers/gugugaga/bg_4.jpg?v=4"
+      "wallpapers/gugugaga/bg_1.jpg?v=5",
+      "wallpapers/gugugaga/bg_2.png?v=5",
+      "wallpapers/gugugaga/bg_3.png?v=5",
+      "wallpapers/gugugaga/bg_4.jpg?v=5"
     ]
   },
   {
     "id": "naruto",
     "name": "火影忍者",
     "category": "热血动漫",
+    "group": "anime",
     "accentColor": "#f97316",
     "secondaryColor": "#facc15",
     "badgeText": "木叶村",
     "wallpapers": [
-      "wallpapers/naruto/bg_1.png?v=4",
-      "wallpapers/naruto/bg_2.png?v=4",
-      "wallpapers/naruto/bg_3.jpg?v=4",
-      "wallpapers/naruto/bg_4.jpg?v=4"
+      "wallpapers/naruto/bg_1.png?v=5",
+      "wallpapers/naruto/bg_2.png?v=5",
+      "wallpapers/naruto/bg_3.jpg?v=5",
+      "wallpapers/naruto/bg_4.jpg?v=5"
     ]
   },
   {
     "id": "conan",
     "name": "名侦探柯南",
     "category": "推理经典",
+    "group": "anime",
     "accentColor": "#3b82f6",
     "secondaryColor": "#ef4444",
     "badgeText": "真相只有一个",
     "wallpapers": [
-      "wallpapers/conan/bg_1.jpg?v=4",
-      "wallpapers/conan/bg_2.jpg?v=4",
-      "wallpapers/conan/bg_3.jpg?v=4",
-      "wallpapers/conan/bg_4.jpg?v=4"
+      "wallpapers/conan/bg_1.jpg?v=5",
+      "wallpapers/conan/bg_2.jpg?v=5",
+      "wallpapers/conan/bg_3.jpg?v=5",
+      "wallpapers/conan/bg_4.jpg?v=5"
     ]
   },
   {
     "id": "naiwa",
     "name": "奶蛙",
     "category": "魔性萌物",
+    "group": "anime",
     "accentColor": "#4ade80",
     "secondaryColor": "#facc15",
     "badgeText": "丑萌顶流",
     "wallpapers": [
-      "wallpapers/naiwa/bg_1.png?v=4",
-      "wallpapers/naiwa/bg_2.png?v=4",
-      "wallpapers/naiwa/bg_3.png?v=4"
+      "wallpapers/naiwa/bg_1.png?v=5",
+      "wallpapers/naiwa/bg_2.png?v=5",
+      "wallpapers/naiwa/bg_3.png?v=5"
     ]
   },
   {
     "id": "onepiece",
     "name": "海贼王",
     "category": "热血航海",
+    "group": "anime",
     "accentColor": "#ef4444",
     "secondaryColor": "#fbbf24",
     "badgeText": "草帽一伙",
     "wallpapers": [
-      "wallpapers/onepiece/bg_1.jpg?v=4",
-      "wallpapers/onepiece/bg_2.png?v=4",
-      "wallpapers/onepiece/bg_3.jpg?v=4",
-      "wallpapers/onepiece/bg_4.jpg?v=4"
+      "wallpapers/onepiece/bg_1.jpg?v=5",
+      "wallpapers/onepiece/bg_2.png?v=5",
+      "wallpapers/onepiece/bg_3.jpg?v=5",
+      "wallpapers/onepiece/bg_4.jpg?v=5"
     ]
   },
   {
     "id": "avengers_all",
     "name": "复仇者联盟 · 全员轮播",
     "category": "漫威英雄",
+    "group": "anime",
     "accentColor": "#38bdf8",
     "secondaryColor": "#a855f7",
     "badgeText": "英雄集结",
     "wallpapers": [
-      "wallpapers/avengers_ironman/bg_1.jpg?v=4",
-      "wallpapers/avengers_ironman/bg_3.jpg?v=4",
-      "wallpapers/avengers_strange/bg_1.jpg?v=4",
-      "wallpapers/avengers_strange/bg_2.jpg?v=4",
-      "wallpapers/avengers_strange/bg_3.png?v=4",
-      "wallpapers/avengers_hulk/bg_1.jpg?v=4",
-      "wallpapers/avengers_hulk/bg_2.png?v=4",
-      "wallpapers/avengers_hulk/bg_3.jpg?v=4",
-      "wallpapers/avengers_rocket/bg_1.jpg?v=4",
-      "wallpapers/avengers_rocket/bg_2.jpg?v=4",
-      "wallpapers/avengers_rocket/bg_3.jpg?v=4",
-      "wallpapers/avengers_thanos/bg_1.jpg?v=4",
-      "wallpapers/avengers_thanos/bg_2.jpg?v=4",
-      "wallpapers/avengers_thanos/bg_3.jpg?v=4"
+      "wallpapers/avengers_ironman/bg_1.jpg?v=5",
+      "wallpapers/avengers_ironman/bg_3.jpg?v=5",
+      "wallpapers/avengers_strange/bg_1.jpg?v=5",
+      "wallpapers/avengers_strange/bg_2.jpg?v=5",
+      "wallpapers/avengers_strange/bg_3.png?v=5",
+      "wallpapers/avengers_hulk/bg_1.jpg?v=5",
+      "wallpapers/avengers_hulk/bg_2.png?v=5",
+      "wallpapers/avengers_hulk/bg_3.jpg?v=5",
+      "wallpapers/avengers_rocket/bg_1.jpg?v=5",
+      "wallpapers/avengers_rocket/bg_2.jpg?v=5",
+      "wallpapers/avengers_rocket/bg_3.jpg?v=5",
+      "wallpapers/avengers_thanos/bg_1.jpg?v=5",
+      "wallpapers/avengers_thanos/bg_2.jpg?v=5",
+      "wallpapers/avengers_thanos/bg_3.jpg?v=5"
     ]
   },
   {
     "id": "avengers_thanos",
     "name": "复仇者联盟 · 灭霸",
     "category": "漫威角色",
+    "group": "anime",
     "accentColor": "#a855f7",
     "secondaryColor": "#fbbf24",
     "badgeText": "无限手套",
     "wallpapers": [
-      "wallpapers/avengers_thanos/bg_1.jpg?v=4",
-      "wallpapers/avengers_thanos/bg_2.jpg?v=4",
-      "wallpapers/avengers_thanos/bg_3.jpg?v=4"
+      "wallpapers/avengers_thanos/bg_1.jpg?v=5",
+      "wallpapers/avengers_thanos/bg_2.jpg?v=5",
+      "wallpapers/avengers_thanos/bg_3.jpg?v=5"
     ]
   },
   {
     "id": "avengers_rocket",
     "name": "复仇者联盟 · 小浣熊",
     "category": "漫威角色",
+    "group": "anime",
     "accentColor": "#f97316",
     "secondaryColor": "#38bdf8",
     "badgeText": "火箭浣熊",
     "wallpapers": [
-      "wallpapers/avengers_rocket/bg_1.jpg?v=4",
-      "wallpapers/avengers_rocket/bg_2.jpg?v=4",
-      "wallpapers/avengers_rocket/bg_3.jpg?v=4"
+      "wallpapers/avengers_rocket/bg_1.jpg?v=5",
+      "wallpapers/avengers_rocket/bg_2.jpg?v=5",
+      "wallpapers/avengers_rocket/bg_3.jpg?v=5"
     ]
   },
   {
     "id": "avengers_ironman",
     "name": "复仇者联盟 · 钢铁侠",
     "category": "漫威角色",
+    "group": "anime",
     "accentColor": "#ef4444",
     "secondaryColor": "#fbbf24",
     "badgeText": "马克战甲",
     "wallpapers": [
-      "wallpapers/avengers_ironman/bg_1.jpg?v=4",
-      "wallpapers/avengers_ironman/bg_3.jpg?v=4"
+      "wallpapers/avengers_ironman/bg_1.jpg?v=5",
+      "wallpapers/avengers_ironman/bg_3.jpg?v=5"
     ]
   },
   {
     "id": "avengers_strange",
     "name": "复仇者联盟 · 奇异博士",
     "category": "漫威角色",
+    "group": "anime",
     "accentColor": "#f59e0b",
     "secondaryColor": "#38bdf8",
     "badgeText": "至尊法师",
     "wallpapers": [
-      "wallpapers/avengers_strange/bg_1.jpg?v=4",
-      "wallpapers/avengers_strange/bg_2.jpg?v=4",
-      "wallpapers/avengers_strange/bg_3.png?v=4"
+      "wallpapers/avengers_strange/bg_1.jpg?v=5",
+      "wallpapers/avengers_strange/bg_2.jpg?v=5",
+      "wallpapers/avengers_strange/bg_3.png?v=5"
     ]
   },
   {
     "id": "avengers_hulk",
     "name": "复仇者联盟 · 绿巨人",
     "category": "漫威角色",
+    "group": "anime",
     "accentColor": "#22c55e",
     "secondaryColor": "#84cc16",
     "badgeText": "浩克",
     "wallpapers": [
-      "wallpapers/avengers_hulk/bg_1.jpg?v=4",
-      "wallpapers/avengers_hulk/bg_2.png?v=4",
-      "wallpapers/avengers_hulk/bg_3.jpg?v=4"
+      "wallpapers/avengers_hulk/bg_1.jpg?v=5",
+      "wallpapers/avengers_hulk/bg_2.png?v=5",
+      "wallpapers/avengers_hulk/bg_3.jpg?v=5"
     ]
   }
 ]
