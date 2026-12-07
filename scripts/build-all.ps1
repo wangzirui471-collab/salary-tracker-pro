@@ -1,4 +1,8 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+    [switch]$PublishWeb
+)
+
+$ErrorActionPreference = "Stop"
 
 $rootDir = Split-Path (Split-Path $MyInvocation.MyCommand.Path -Parent) -Parent
 $sharedManifest = Join-Path $rootDir "shared\skins-manifest.json"
@@ -154,3 +158,9 @@ if ($LASTEXITCODE -ne 0) { throw "桌面端编译失败，退出码: $LASTEXITCO
 if ($LASTEXITCODE -ne 0) { throw "桌面端自检失败，退出码: $LASTEXITCODE" }
 
 Write-Output "=== 全栈构建、双端单测与自检全部通过 ==="
+
+if ($PublishWeb) {
+    Write-Output "=== [附加] 同步发布在线静态网页到 gh-pages 分支 ==="
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $rootDir "scripts\publish-web.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "发布在线静态网页失败，退出码: $LASTEXITCODE" }
+}
