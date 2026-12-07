@@ -1,0 +1,189 @@
+[
+  {
+    "id": "maltese",
+    "name": "线条小狗",
+    "category": "治愈萌宠",
+    "accentColor": "#fbbf24",
+    "secondaryColor": "#f472b6",
+    "badgeText": "软萌日常",
+    "wallpapers": [
+      "wallpapers/maltese/bg_1.jpg",
+      "wallpapers/maltese/bg_2.jpg",
+      "wallpapers/maltese/bg_3.jpg",
+      "wallpapers/maltese/bg_4.jpg"
+    ]
+  },
+  {
+    "id": "shinchan",
+    "name": "蜡笔小新",
+    "category": "经典动漫",
+    "accentColor": "#f43f5e",
+    "secondaryColor": "#fbbf24",
+    "badgeText": "春日部防卫队",
+    "wallpapers": [
+      "wallpapers/shinchan/bg_1.jpg",
+      "wallpapers/shinchan/bg_2.jpg",
+      "wallpapers/shinchan/bg_3.jpg",
+      "wallpapers/shinchan/bg_4.jpg"
+    ]
+  },
+  {
+    "id": "gugugaga",
+    "name": "咕咕嘎嘎",
+    "category": "二次元热梗",
+    "accentColor": "#38bdf8",
+    "secondaryColor": "#818cf8",
+    "badgeText": "企鹅高松灯",
+    "wallpapers": [
+      "wallpapers/gugugaga/bg_1.jpg",
+      "wallpapers/gugugaga/bg_2.jpg",
+      "wallpapers/gugugaga/bg_3.jpg",
+      "wallpapers/gugugaga/bg_4.jpg"
+    ]
+  },
+  {
+    "id": "naruto",
+    "name": "火影忍者",
+    "category": "热血动漫",
+    "accentColor": "#f97316",
+    "secondaryColor": "#facc15",
+    "badgeText": "木叶村",
+    "wallpapers": [
+      "wallpapers/naruto/bg_1.jpg",
+      "wallpapers/naruto/bg_2.jpg",
+      "wallpapers/naruto/bg_3.jpg",
+      "wallpapers/naruto/bg_4.jpg"
+    ]
+  },
+  {
+    "id": "conan",
+    "name": "名侦探柯南",
+    "category": "推理经典",
+    "accentColor": "#3b82f6",
+    "secondaryColor": "#ef4444",
+    "badgeText": "真相只有一个",
+    "wallpapers": [
+      "wallpapers/conan/bg_1.jpg",
+      "wallpapers/conan/bg_2.jpg",
+      "wallpapers/conan/bg_3.jpg"
+    ]
+  },
+  {
+    "id": "naiwa",
+    "name": "奶蛙",
+    "category": "魔性萌物",
+    "accentColor": "#4ade80",
+    "secondaryColor": "#facc15",
+    "badgeText": "丑萌顶流",
+    "wallpapers": [
+      "wallpapers/naiwa/bg_1.jpg",
+      "wallpapers/naiwa/bg_2.jpg",
+      "wallpapers/naiwa/bg_3.jpg",
+      "wallpapers/naiwa/bg_4.png"
+    ]
+  },
+  {
+    "id": "onepiece",
+    "name": "海贼王",
+    "category": "热血航海",
+    "accentColor": "#ef4444",
+    "secondaryColor": "#fbbf24",
+    "badgeText": "草帽一伙",
+    "wallpapers": [
+      "wallpapers/onepiece/bg_1.jpg",
+      "wallpapers/onepiece/bg_2.png",
+      "wallpapers/onepiece/bg_3.jpg",
+      "wallpapers/onepiece/bg_4.jpg"
+    ]
+  },
+  {
+    "id": "avengers_all",
+    "name": "复仇者联盟 · 全员轮播",
+    "category": "漫威英雄",
+    "accentColor": "#38bdf8",
+    "secondaryColor": "#a855f7",
+    "badgeText": "英雄集结",
+    "wallpapers": [
+      "wallpapers/avengers_ironman/bg_1.jpg",
+      "wallpapers/avengers_ironman/bg_2.jpg",
+      "wallpapers/avengers_ironman/bg_3.jpg",
+      "wallpapers/avengers_strange/bg_1.jpg",
+      "wallpapers/avengers_strange/bg_2.jpg",
+      "wallpapers/avengers_strange/bg_3.jpg",
+      "wallpapers/avengers_hulk/bg_1.jpg",
+      "wallpapers/avengers_hulk/bg_2.jpg",
+      "wallpapers/avengers_hulk/bg_3.jpg",
+      "wallpapers/avengers_rocket/bg_1.jpg",
+      "wallpapers/avengers_rocket/bg_2.jpg",
+      "wallpapers/avengers_rocket/bg_3.jpg",
+      "wallpapers/avengers_thanos/bg_1.jpg",
+      "wallpapers/avengers_thanos/bg_2.png",
+      "wallpapers/avengers_thanos/bg_3.png"
+    ]
+  },
+  {
+    "id": "avengers_thanos",
+    "name": "复仇者联盟 · 灭霸",
+    "category": "漫威角色",
+    "accentColor": "#a855f7",
+    "secondaryColor": "#fbbf24",
+    "badgeText": "无限手套",
+    "wallpapers": [
+      "wallpapers/avengers_thanos/bg_1.jpg",
+      "wallpapers/avengers_thanos/bg_2.png",
+      "wallpapers/avengers_thanos/bg_3.png"
+    ]
+  },
+  {
+    "id": "avengers_rocket",
+    "name": "复仇者联盟 · 小浣熊",
+    "category": "漫威角色",
+    "accentColor": "#f97316",
+    "secondaryColor": "#38bdf8",
+    "badgeText": "火箭浣熊",
+    "wallpapers": [
+      "wallpapers/avengers_rocket/bg_1.jpg",
+      "wallpapers/avengers_rocket/bg_2.jpg",
+      "wallpapers/avengers_rocket/bg_3.jpg"
+    ]
+  },
+  {
+    "id": "avengers_ironman",
+    "name": "复仇者联盟 · 钢铁侠",
+    "category": "漫威角色",
+    "accentColor": "#ef4444",
+    "secondaryColor": "#fbbf24",
+    "badgeText": "马克战甲",
+    "wallpapers": [
+      "wallpapers/avengers_ironman/bg_1.jpg",
+      "wallpapers/avengers_ironman/bg_2.jpg",
+      "wallpapers/avengers_ironman/bg_3.jpg"
+    ]
+  },
+  {
+    "id": "avengers_strange",
+    "name": "复仇者联盟 · 奇异博士",
+    "category": "漫威角色",
+    "accentColor": "#f59e0b",
+    "secondaryColor": "#38bdf8",
+    "badgeText": "至尊法师",
+    "wallpapers": [
+      "wallpapers/avengers_strange/bg_1.jpg",
+      "wallpapers/avengers_strange/bg_2.jpg",
+      "wallpapers/avengers_strange/bg_3.jpg"
+    ]
+  },
+  {
+    "id": "avengers_hulk",
+    "name": "复仇者联盟 · 绿巨人",
+    "category": "漫威角色",
+    "accentColor": "#22c55e",
+    "secondaryColor": "#84cc16",
+    "badgeText": "浩克",
+    "wallpapers": [
+      "wallpapers/avengers_hulk/bg_1.jpg",
+      "wallpapers/avengers_hulk/bg_2.jpg",
+      "wallpapers/avengers_hulk/bg_3.jpg"
+    ]
+  }
+]

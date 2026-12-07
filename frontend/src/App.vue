@@ -852,17 +852,102 @@ function selectSkin(skinId) {
   saveConfig()
 }
 
-// 交互操作
-async function fetchInitData() {
-  const [stateRes, skinsRes] = await Promise.all([fetch('/api/state'), fetch('/api/skins')])
-  const stateData = await stateRes.json()
-  skins.value = await skinsRes.json()
+const LOCAL_STORAGE_KEY = 'salary_tracker_pro_static_v1'
+const backendAvailable = ref(false)
 
-  config.value = stateData.config
-  todayDateKey.value = stateData.todayDateKey
-  todayIsWorkDay.value = stateData.todayIsWorkDay
-  checkedInToday.value = stateData.checkedInToday
-  clockOffsetMs.value = stateData.serverBeijingEpochMs - Date.now()
+function createDefaultConfig() {
+  const b = getBeijingParts(Date.now())
+  const monday = getWeekMondayKey(b.year, b.month, b.day)
+  return {
+    payMode: 'daily',
+    dailyWage: 170,
+    dailyCalcRule: 'daily_fixed',
+    monthlySalary: 5500,
+    monthlyCalcRule: 'actual_workdays',
+    customMonthDays: 22,
+    bigSmallMode: 'enabled',
+    bigWeekAnchorMonday: monday,
+    monthAdjustment: 0,
+    checkInBonus: 20,
+    schedules: {
+      1: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
+      2: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }],
+      3: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
+      4: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
+      5: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }],
+      6: [{ start: '09:30', end: '11:50' }, { start: '13:20', end: '18:00' }],
+      0: []
+    },
+    dayOverrides: {},
+    checkInRecords: {},
+    skinConfig: {
+      skinId: 'maltese',
+      carouselEnabled: true,
+      carouselIntervalSec: 8,
+      cardOpacity: 0.8
+    }
+  }
+}
+
+function loadLocalConfig() {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
+    if (!raw) return createDefaultConfig()
+    const parsed = JSON.parse(raw)
+    const def = createDefaultConfig()
+    return {
+      ...def,
+      ...parsed,
+      schedules: { ...def.schedules, ...(parsed.schedules || {}) },
+      dayOverrides: parsed.dayOverrides || {},
+      checkInRecords: parsed.checkInRecords || {},
+      skinConfig: { ...def.skinConfig, ...(parsed.skinConfig || {}) }
+    }
+  } catch {
+    return createDefaultConfig()
+  }
+}
+
+function saveLocalConfig() {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(config.value))
+  } catch {
+    // ignore
+  }
+}
+
+// 交互操作（自动兼容 Spring Boot 后端 与 GitHub Pages 纯静态模式）
+async function fetchInitData() {
+  try {
+    const [stateRes, skinsRes] = await Promise.all([fetch('./api/state'), fetch('./api/skins')])
+    if (stateRes.ok && skinsRes.ok && stateRes.headers.get('content-type')?.includes('application/json')) {
+      const stateData = await stateRes.json()
+      skins.value = (await skinsRes.json()).map(s => ({
+        ...s,
+        wallpapers: (s.wallpapers || []).map(w => (w.startsWith('/') ? w.slice(1) : w))
+      }))
+      config.value = stateData.config
+      todayDateKey.value = stateData.todayDateKey
+      todayIsWorkDay.value = stateData.todayIsWorkDay
+      checkedInToday.value = stateData.checkedInToday
+      clockOffsetMs.value = stateData.serverBeijingEpochMs - Date.now()
+      backendAvailable.value = true
+    } else {
+      throw new Error('fallback to static')
+    }
+  } catch {
+    backendAvailable.value = false
+    const skinsRes = await fetch('./skins.json')
+    skins.value = await skinsRes.json()
+    config.value = loadLocalConfig()
+    const b = getBeijingParts(Date.now())
+    const key = formatDateKey(b.year, b.month, b.day)
+    todayDateKey.value = key
+    todayIsWorkDay.value = getEffectiveSlotsForDate(b.year, b.month, b.day).isWorkDay
+    checkedInToday.value = Boolean(config.value.checkInRecords?.[key]?.checkedIn)
+    clockOffsetMs.value = 0
+  }
+
   loaded.value = true
 
   const list = currentWallpapers.value
@@ -879,26 +964,50 @@ async function fetchInitData() {
 }
 
 async function saveConfig() {
-  const res = await fetch('/api/config', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config.value)
-  })
-  config.value = await res.json()
+  if (backendAvailable.value) {
+    const res = await fetch('./api/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config.value)
+    })
+    config.value = await res.json()
+  } else {
+    saveLocalConfig()
+    const b = getBeijingParts(Date.now())
+    todayIsWorkDay.value = getEffectiveSlotsForDate(b.year, b.month, b.day).isWorkDay
+  }
   restartCarousel()
 }
 
 async function doCheckIn() {
   checkingIn.value = true
   try {
-    const res = await fetch('/api/checkin', { method: 'POST' })
-    const data = await res.json()
-    if (data.success) {
-      config.value = data.config
+    if (backendAvailable.value) {
+      const res = await fetch('./api/checkin', { method: 'POST' })
+      const data = await res.json()
+      if (data.success) {
+        config.value = data.config
+        checkedInToday.value = true
+        showCheckInModal.value = false
+      } else {
+        alert(data.message || '签到失败')
+      }
+    } else {
+      const b = getBeijingParts(Date.now())
+      const key = formatDateKey(b.year, b.month, b.day)
+      if (!getEffectiveSlotsForDate(b.year, b.month, b.day).isWorkDay) {
+        alert('今天是休息日，仅工作日可签到领取 +20 元奖励')
+        return
+      }
+      const bonus = Number(config.value.checkInBonus || 20)
+      config.value.checkInRecords[key] = {
+        checkedIn: true,
+        bonusAmount: bonus,
+        checkInTime: `${key} ${pad2(b.hour)}:${pad2(b.minute)}:${pad2(b.second)}`
+      }
+      saveLocalConfig()
       checkedInToday.value = true
       showCheckInModal.value = false
-    } else {
-      alert(data.message || '签到失败')
     }
   } finally {
     checkingIn.value = false
@@ -906,8 +1015,15 @@ async function doCheckIn() {
 }
 
 async function resetDefault() {
-  const res = await fetch('/api/reset', { method: 'POST' })
-  config.value = await res.json()
+  if (backendAvailable.value) {
+    const res = await fetch('./api/reset', { method: 'POST' })
+    config.value = await res.json()
+  } else {
+    const preserved = config.value.checkInRecords || {}
+    config.value = createDefaultConfig()
+    config.value.checkInRecords = preserved
+    saveLocalConfig()
+  }
   const list = currentWallpapers.value
   if (list.length) applyWallpaperUrl(list[0])
   restartCarousel()
