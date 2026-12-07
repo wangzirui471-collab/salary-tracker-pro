@@ -1,19 +1,29 @@
 package com.salary.tracker.service;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.salary.tracker.model.SalaryConfig;
 import com.salary.tracker.model.SalaryConfig.CheckInRecord;
 import com.salary.tracker.model.SalaryConfig.TimeSlot;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,41 +39,35 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class SalaryService {
 
+    private static final Logger log = LoggerFactory.getLogger(SalaryService.class);
     public static final ZoneId BEIJING_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter FILE_TS_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
     private final ObjectMapper objectMapper = new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    private final File storageFile = resolveStorageFile();
-    private final File legacyStorageFile = new File("data/salary-config.json");
+
+    private final File storageFile;
+    private final File backupFile;
+    private final File legacyStorageFile;
+    private final Set<String> cnHolidays = new HashSet<>();
+    private final Set<String> cnMakeups = new HashSet<>();
+
     private String lastSavedAt = "";
-
-    private static final Set<String> CN_2026_HOLIDAYS = new HashSet<>(Arrays.asList(
-            "2026-01-01", "2026-01-02", "2026-01-03",
-            "2026-02-15", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
-            "2026-04-04", "2026-04-05", "2026-04-06",
-            "2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05",
-            "2026-06-19", "2026-06-20", "2026-06-21",
-            "2026-09-25", "2026-09-26", "2026-09-27",
-            "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-07"
-    ));
-
-    private static final Set<String> CN_2026_MAKEUP_WORKDAYS = new HashSet<>(Arrays.asList(
-            "2026-01-04", "2026-02-14", "2026-02-28", "2026-05-09", "2026-09-20", "2026-10-10"
-    ));
-
-    private static final Set<String> CN_2027_HOLIDAYS = new HashSet<>(Arrays.asList(
-            "2027-01-01", "2027-01-02", "2027-01-03",
-            "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
-            "2027-04-05",
-            "2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04", "2027-05-05",
-            "2027-06-09",
-            "2027-09-15",
-            "2027-10-01", "2027-10-02", "2027-10-03", "2027-10-04", "2027-10-05", "2027-10-06", "2027-10-07"
-    ));
-
     private SalaryConfig config;
+
+    @Autowired
+    public SalaryService() {
+        this(resolveStorageFile(), new File("data/salary-config.json"));
+    }
+
+    SalaryService(File storageFile, File legacyStorageFile) {
+        this.storageFile = storageFile;
+        this.backupFile = new File(storageFile.getAbsolutePath() + ".bak");
+        this.legacyStorageFile = legacyStorageFile;
+    }
 
     private static File resolveStorageFile() {
         String envDir = System.getenv("SALARY_DATA_DIR");
@@ -110,33 +114,86 @@ public class SalaryService {
                     return raw;
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("读取 Windows 我的文档注册表路径失败，将回退默认用户目录: {}", e.getMessage());
         }
         return null;
     }
 
+    private void loadSharedHolidays() {
+        cnHolidays.clear();
+        cnMakeups.clear();
+        try {
+            ClassPathResource res = new ClassPathResource("shared/cn-holidays.json");
+            try (InputStream is = res.getInputStream()) {
+                JsonNode root = objectMapper.readTree(is);
+                JsonNode holidaysNode = root.get("holidays");
+                if (holidaysNode != null && holidaysNode.isObject()) {
+                    holidaysNode.fieldNames().forEachRemaining(cnHolidays::add);
+                }
+                JsonNode makeupsNode = root.get("makeups");
+                if (makeupsNode != null && makeupsNode.isObject()) {
+                    makeupsNode.fieldNames().forEachRemaining(cnMakeups::add);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("加载共享节假日文件 shared/cn-holidays.json 失败: {}", e.getMessage());
+        }
+    }
+
     @PostConstruct
     public synchronized void init() {
+        loadSharedHolidays();
+
         if (storageFile.exists()) {
             try {
                 config = objectMapper.readValue(storageFile, SalaryConfig.class);
                 ensureDefaults(config);
                 lastSavedAt = ZonedDateTime.ofInstant(Instant.ofEpochMilli(storageFile.lastModified()), BEIJING_ZONE).format(TIME_FMT);
                 return;
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                log.error("主配置文件解析失败，将保留坏文件并尝试从 .bak 备份恢复: {}", e.getMessage(), e);
+                quarantineCorruptFile(storageFile);
             }
         }
-        if (legacyStorageFile.exists()) {
+
+        if (backupFile.exists()) {
+            try {
+                config = objectMapper.readValue(backupFile, SalaryConfig.class);
+                ensureDefaults(config);
+                save();
+                log.info("已成功从备份文件 {} 自动恢复配置", backupFile.getName());
+                return;
+            } catch (IOException e) {
+                log.warn("备份文件 {} 也已损坏，继续尝试兼容旧路径: {}", backupFile.getName(), e.getMessage());
+            }
+        }
+
+        if (legacyStorageFile != null && legacyStorageFile.exists()) {
             try {
                 config = objectMapper.readValue(legacyStorageFile, SalaryConfig.class);
                 ensureDefaults(config);
                 save();
                 return;
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                log.warn("旧版配置文件 {} 读取失败: {}", legacyStorageFile.getAbsolutePath(), e.getMessage());
             }
         }
+
         config = createDefaultConfig();
         save();
+    }
+
+    private void quarantineCorruptFile(File corruptSource) {
+        try {
+            String ts = ZonedDateTime.now(BEIJING_ZONE).format(FILE_TS_FMT);
+            String baseName = corruptSource.getName().replace(".json", "");
+            File quarantine = new File(corruptSource.getParentFile(), baseName + ".corrupt-" + ts + ".json");
+            Files.move(corruptSource.toPath(), quarantine.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            log.warn("已将损坏的主配置安全保留至 {}", quarantine.getAbsolutePath());
+        } catch (Exception e) {
+            log.error("隔离损坏配置文件失败: {}", e.getMessage(), e);
+        }
     }
 
     public synchronized Map<String, Object> reloadFromDisk() {
@@ -157,11 +214,14 @@ public class SalaryService {
     }
 
     public synchronized SalaryConfig updateConfig(SalaryConfig incoming) {
-        ensureDefaults(incoming);
-        // 允许前端传入完整的 checkInRecords（含单日补签或取消签到），仅当为 null 时保留服务端记录
-        if (incoming.getCheckInRecords() == null) {
-            incoming.setCheckInRecords(config.getCheckInRecords());
+        if (incoming == null) {
+            throw new IllegalArgumentException("配置内容不能为空");
         }
+        // 在 ensureDefaults 初始化空集合之前先保留原有签到记录，避免前端漏传时误清空
+        if (incoming.getCheckInRecords() == null && this.config != null && this.config.getCheckInRecords() != null) {
+            incoming.setCheckInRecords(new HashMap<>(this.config.getCheckInRecords()));
+        }
+        ensureDefaults(incoming);
         this.config = incoming;
         save();
         return this.config;
@@ -222,11 +282,13 @@ public class SalaryService {
         ZonedDateTime nowBj = ZonedDateTime.now(BEIJING_ZONE);
         LocalDate today = nowBj.toLocalDate();
         String dateKey = today.format(DATE_FMT);
+        double bonus = config.getCheckInBonus() > 0 ? config.getCheckInBonus() : 20.0;
+        int bonusInt = (int) Math.round(bonus);
 
         Map<String, Object> result = new LinkedHashMap<>();
         if (!isWorkDay(today, config)) {
             result.put("success", false);
-            result.put("message", "今天是休息日，仅工作日可签到领取 +20 元奖励");
+            result.put("message", "今天是休息日，仅工作日可签到领取 +" + bonusInt + " 元奖励");
             result.put("config", config);
             return result;
         }
@@ -235,20 +297,19 @@ public class SalaryService {
         if (existing != null && existing.isCheckedIn()) {
             result.put("success", true);
             result.put("alreadyCheckedIn", true);
-            result.put("message", "今天已经签到过啦，+20 元已计入今日日薪");
+            result.put("message", "今天已经签到过啦，+" + bonusInt + " 元已计入今日日薪");
             result.put("record", existing);
             result.put("config", config);
             return result;
         }
 
-        double bonus = config.getCheckInBonus() > 0 ? config.getCheckInBonus() : 20.0;
         CheckInRecord record = new CheckInRecord(true, bonus, nowBj.format(TIME_FMT));
         config.getCheckInRecords().put(dateKey, record);
         save();
 
         result.put("success", true);
         result.put("alreadyCheckedIn", false);
-        result.put("message", "工作日签到成功！今日日薪已直接 +" + (int) bonus + " 元");
+        result.put("message", "工作日签到成功！今日日薪已直接 +" + bonusInt + " 元");
         result.put("record", record);
         result.put("config", config);
         return result;
@@ -291,8 +352,8 @@ public class SalaryService {
             return true;
         }
         if (cfg.isHolidayAutoEnabled()) {
-            if (CN_2026_HOLIDAYS.contains(key) || CN_2027_HOLIDAYS.contains(key)) return false;
-            if (CN_2026_MAKEUP_WORKDAYS.contains(key)) return true;
+            if (cnHolidays.contains(key)) return false;
+            if (cnMakeups.contains(key)) return true;
         }
 
         int wd = date.getDayOfWeek().getValue() % 7; // 周日=0, 周一=1 ... 周六=6
@@ -322,7 +383,8 @@ public class SalaryService {
                 LocalTime st = LocalTime.parse(s.getStart());
                 LocalTime en = LocalTime.parse(s.getEnd());
                 if (en.isAfter(st)) return true;
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.debug("忽略非法时间段格式: {} - {}", s.getStart(), s.getEnd());
             }
         }
         return false;
@@ -367,7 +429,6 @@ public class SalaryService {
         map.put(0, new ArrayList<>());
         c.setSchedules(map);
 
-        // 初始化默认算账与攒钱计划
         c.setBudgetConfig(createDefaultBudgetConfig());
         c.setSavingsPlans(createDefaultSavingsPlans());
         c.setMonthlyLedgers(new ArrayList<>());
@@ -382,7 +443,6 @@ public class SalaryService {
         c.setPaydayDay(15);
         c.setExtraTransactions(new ArrayList<>());
 
-        // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
         LocalDate firstDay = today.withDayOfMonth(1);
         for (LocalDate d = firstDay; d.isBefore(today); d = d.plusDays(1)) {
             if (isWorkDay(d, c)) {
@@ -421,6 +481,9 @@ public class SalaryService {
         if (cfg.getSkinConfig().getFavoriteWallpapers() == null) cfg.getSkinConfig().setFavoriteWallpapers(new ArrayList<>());
         if (cfg.getSkinConfig().getCarouselIntervalSec() <= 10) cfg.getSkinConfig().setCarouselIntervalSec(60);
         if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
+        if (cfg.getDialLayout().getPresetMode() == null || cfg.getDialLayout().getPresetMode().isBlank()) {
+            cfg.getDialLayout().setPresetMode("classic");
+        }
         if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
         if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));
         if (cfg.getCheckInBonus() <= 0) cfg.setCheckInBonus(20.0);
@@ -450,10 +513,29 @@ public class SalaryService {
 
     private void save() {
         try {
-            if (storageFile.getParentFile() != null && !storageFile.getParentFile().exists()) {
-                storageFile.getParentFile().mkdirs();
+            File parent = storageFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
             }
-            objectMapper.writeValue(storageFile, config);
+
+            Path targetPath = storageFile.toPath();
+            Path tmpPath = new File(storageFile.getAbsolutePath() + ".tmp").toPath();
+
+            // 1. 写入临时文件，避免写入半截损坏主数据
+            objectMapper.writeValue(tmpPath.toFile(), config);
+
+            // 2. 已有有效主文件时保留一份上一版本 .bak 备份
+            if (Files.exists(targetPath) && Files.size(targetPath) > 0) {
+                Files.copy(targetPath, backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            // 3. 原子替换主文件
+            try {
+                Files.move(tmpPath, targetPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(tmpPath, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            }
+
             lastSavedAt = ZonedDateTime.now(BEIJING_ZONE).format(TIME_FMT);
         } catch (IOException e) {
             throw new RuntimeException("保存配置失败: " + e.getMessage(), e);

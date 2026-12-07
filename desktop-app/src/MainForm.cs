@@ -18,25 +18,12 @@ namespace SalaryTrackerDesktop
         private readonly BackendLauncher _backendLauncher;
         private readonly WebView2 _webView;
         private readonly NotifyIcon _trayIcon;
+        private readonly TrayMenuBuilder _menuBuilder;
         private readonly ContextMenuStrip _menu;
         private readonly TaskbarWidgetForm _taskbarWidget;
         private readonly DesktopNavBarForm _desktopNavBar;
         private readonly JavaScriptSerializer _json;
         private readonly Timer _wallpaperGuardTimer;
-
-        private ToolStripMenuItem _miToggleFront;
-        private ToolStripMenuItem _miModeInteractive;
-        private ToolStripMenuItem _miModeWallpaper;
-        private ToolStripMenuItem _miModeNormal;
-        private ToolStripMenuItem _miDesktopNavBar;
-        private ToolStripMenuItem _miTaskbarWidget;
-        private ToolStripMenuItem _miDockRight;
-        private ToolStripMenuItem _miDockLeft;
-        private ToolStripMenuItem _miDockCenterLeft;
-        private ToolStripMenuItem _miPrivacyMode;
-        private ToolStripMenuItem _miEcoMode;
-        private ToolStripMenuItem _miAutoStart;
-        private readonly List<ToolStripMenuItem> _monitorItems = new List<ToolStripMenuItem>();
 
         private bool _isTemporarilyRaised;
         private bool _exitingExplicitly;
@@ -57,7 +44,22 @@ namespace SalaryTrackerDesktop
             BackColor = Color.FromArgb(11, 17, 32);
             Icon = AppIconHelper.CreateManagedAppIcon(48);
 
-            _menu = BuildContextMenu();
+            TrayMenuCallbacks menuCallbacks = new TrayMenuCallbacks();
+            menuCallbacks.ToggleFront = delegate { OnToggleFrontRequested(this, EventArgs.Empty); };
+            menuCallbacks.SwitchWindowMode = SwitchWindowMode;
+            menuCallbacks.NavigateWebPage = NavigateWebPage;
+            menuCallbacks.CallWebAction = CallWebAction;
+            menuCallbacks.ToggleDesktopNavBar = delegate { OnToggleDesktopNavBar(this, EventArgs.Empty); };
+            menuCallbacks.ToggleTaskbarWidget = delegate { OnToggleTaskbarWidget(this, EventArgs.Empty); };
+            menuCallbacks.SetTaskbarDockMode = SetTaskbarDockMode;
+            menuCallbacks.SwitchTargetMonitor = SwitchTargetMonitor;
+            menuCallbacks.OpenUserDataFolder = OpenUserDataFolder;
+            menuCallbacks.ToggleAutoStart = delegate { OnToggleAutoStart(this, EventArgs.Empty); };
+            menuCallbacks.ReloadWebPage = ReloadWebPage;
+            menuCallbacks.ExitApplication = ExitApplication;
+
+            _menuBuilder = new TrayMenuBuilder(menuCallbacks);
+            _menu = _menuBuilder.Menu;
             _taskbarWidget = new TaskbarWidgetForm(_menu, _settings.TaskbarDockMode, _settings.TaskbarCustomX, _settings.ShowTaskbarWidget);
             _taskbarWidget.ToggleMainRequested += OnToggleFrontRequested;
             _taskbarWidget.CustomPositionCommitted += OnTaskbarCustomXCommitted;
@@ -89,83 +91,6 @@ namespace SalaryTrackerDesktop
             _wallpaperGuardTimer.Start();
 
             RefreshMenuChecks();
-        }
-
-        private ContextMenuStrip BuildContextMenu()
-        {
-            ContextMenuStrip menu = new ContextMenuStrip();
-
-            _miToggleFront = new ToolStripMenuItem("🖥️ 浮到最前操作看板 (Alt+Shift+W)", null, OnToggleFrontRequested);
-            menu.Items.Add(_miToggleFront);
-            menu.Items.Add(new ToolStripSeparator());
-
-            ToolStripMenuItem modeRoot = new ToolStripMenuItem("🧩 桌面嵌入形态");
-            _miModeWallpaper = new ToolStripMenuItem("🖼️ 嵌入桌面壁纸底层（推荐：桌面图标在上方可点击）", null, delegate { SwitchWindowMode(AppSettings.ModeWallpaperLayer); });
-            _miModeNormal = new ToolStripMenuItem("🪟 独立标准窗口（常规窗口）", null, delegate { SwitchWindowMode(AppSettings.ModeNormalWindow); });
-            _miModeInteractive = new ToolStripMenuItem("🖥️ 桌面可交互铺满（置底但不穿透图标）", null, delegate { SwitchWindowMode(AppSettings.ModeDesktopInteractive); });
-            modeRoot.DropDownItems.Add(_miModeWallpaper);
-            modeRoot.DropDownItems.Add(_miModeNormal);
-            modeRoot.DropDownItems.Add(_miModeInteractive);
-            menu.Items.Add(modeRoot);
-
-            ToolStripMenuItem pageRoot = new ToolStripMenuItem("🧭 打开指定页面");
-            pageRoot.DropDownItems.Add(new ToolStripMenuItem("今日实时双表盘", null, delegate { NavigateWebPage("today"); }));
-            pageRoot.DropDownItems.Add(new ToolStripMenuItem("月度工资总览", null, delegate { NavigateWebPage("month"); }));
-            pageRoot.DropDownItems.Add(new ToolStripMenuItem("算账与攒钱计划", null, delegate { NavigateWebPage("finance"); }));
-            pageRoot.DropDownItems.Add(new ToolStripMenuItem("皮肤与 24 种风格", null, delegate { NavigateWebPage("theme"); }));
-            pageRoot.DropDownItems.Add(new ToolStripMenuItem("工资与排班设置", null, delegate { NavigateWebPage("settings"); }));
-            menu.Items.Add(pageRoot);
-
-            menu.Items.Add(new ToolStripMenuItem("📐 调整表盘位置与大小", null, delegate { CallWebAction("toggleLayoutEdit", null, true); }));
-            menu.Items.Add(new ToolStripMenuItem("➡️ 躲开左侧桌面图标布局", null, delegate { CallWebAction("applyAvoidLeftLayout", null, false); }));
-            menu.Items.Add(new ToolStripMenuItem("🎨 换下一张壁纸", null, delegate { CallWebAction("nextWallpaper", null, false); }));
-            menu.Items.Add(new ToolStripMenuItem("☀️ 打开今日签到 (+20元)", null, delegate { CallWebAction("openCheckIn", null, true); }));
-            menu.Items.Add(new ToolStripSeparator());
-
-            _miPrivacyMode = new ToolStripMenuItem("🙈 隐私打码模式 / 老板键 (Alt+Shift+P)", null, delegate { CallWebAction("togglePrivacy", null, false); });
-            menu.Items.Add(_miPrivacyMode);
-            _miEcoMode = new ToolStripMenuItem("🔋 省电降帧模式", null, delegate { CallWebAction("toggleEcoMode", null, false); });
-            menu.Items.Add(_miEcoMode);
-
-            _miDesktopNavBar = new ToolStripMenuItem("🧭 显示桌面顶部可点击操作条", null, OnToggleDesktopNavBar);
-            menu.Items.Add(_miDesktopNavBar);
-            _miTaskbarWidget = new ToolStripMenuItem("📊 显示底部任务栏实时小条", null, OnToggleTaskbarWidget);
-            menu.Items.Add(_miTaskbarWidget);
-
-            ToolStripMenuItem dockRoot = new ToolStripMenuItem("↔️ 任务栏小条停靠位置");
-            _miDockRight = new ToolStripMenuItem("靠右停靠（默认）", null, delegate { SetTaskbarDockMode("right"); });
-            _miDockLeft = new ToolStripMenuItem("靠左停靠", null, delegate { SetTaskbarDockMode("left"); });
-            _miDockCenterLeft = new ToolStripMenuItem("居中偏左", null, delegate { SetTaskbarDockMode("center_left"); });
-            dockRoot.DropDownItems.Add(_miDockRight);
-            dockRoot.DropDownItems.Add(_miDockLeft);
-            dockRoot.DropDownItems.Add(_miDockCenterLeft);
-            menu.Items.Add(dockRoot);
-
-            Screen[] screens = Screen.AllScreens;
-            if (screens != null && screens.Length > 1)
-            {
-                ToolStripMenuItem monRoot = new ToolStripMenuItem("🖥️ 投放显示器");
-                for (int i = 0; i < screens.Length; i++)
-                {
-                    int monIdx = i;
-                    string label = string.Format("显示器 {0} ({1}×{2}){3}",
-                        i + 1, screens[i].Bounds.Width, screens[i].Bounds.Height, screens[i].Primary ? " [主屏]" : "");
-                    ToolStripMenuItem miMon = new ToolStripMenuItem(label, null, delegate { SwitchTargetMonitor(monIdx); });
-                    miMon.Tag = monIdx;
-                    _monitorItems.Add(miMon);
-                    monRoot.DropDownItems.Add(miMon);
-                }
-                menu.Items.Add(monRoot);
-            }
-
-            menu.Items.Add(new ToolStripMenuItem("📂 打开本地数据文件夹", null, delegate { OpenUserDataFolder(); }));
-            _miAutoStart = new ToolStripMenuItem("🚀 开机自动启动", null, OnToggleAutoStart);
-            menu.Items.Add(_miAutoStart);
-            menu.Items.Add(new ToolStripSeparator());
-
-            menu.Items.Add(new ToolStripMenuItem("🔄 刷新看板网页", null, delegate { ReloadWebPage(); }));
-            menu.Items.Add(new ToolStripMenuItem("❌ 退出桌面看板", null, delegate { ExitApplication(); }));
-            return menu;
         }
 
         protected override void OnLoad(EventArgs e)
@@ -215,13 +140,10 @@ namespace SalaryTrackerDesktop
             if (_webReady)
             {
                 SyncClientStateToWeb();
-                if (!string.IsNullOrEmpty(_startUrl) && _startUrl.IndexOf("github.io", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    if (File.Exists(AppSettings.GetUserConfigJsonPath()))
-                    {
-                        PushLocalConfigFileToWeb();
-                    }
-                }
+            }
+            else
+            {
+                AppLogger.Warn("内置浏览器页面加载未成功: Status=" + e.WebErrorStatus);
             }
         }
 
@@ -287,8 +209,9 @@ namespace SalaryTrackerDesktop
                     HandleWebCommand(action, value);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("处理前端桥接消息失败", ex);
             }
         }
 
@@ -348,8 +271,9 @@ namespace SalaryTrackerDesktop
                 string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('syncClientState', {0});", jsonStr);
                 _webView.CoreWebView2.ExecuteScriptAsync(script);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("同步桌面状态给前端失败", ex);
             }
         }
 
@@ -361,8 +285,9 @@ namespace SalaryTrackerDesktop
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 System.Diagnostics.Process.Start("explorer.exe", dir);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("打开本地数据文件夹失败", ex);
             }
         }
 
@@ -381,8 +306,9 @@ namespace SalaryTrackerDesktop
                     _webView.CoreWebView2.ExecuteScriptAsync(sc);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("保存本地配置备份文件失败", ex);
             }
         }
 
@@ -394,11 +320,16 @@ namespace SalaryTrackerDesktop
                 if (!File.Exists(path) || !_webReady || _webView == null || _webView.CoreWebView2 == null) return;
                 string raw = File.ReadAllText(path, System.Text.Encoding.UTF8);
                 if (string.IsNullOrEmpty(raw)) return;
-                string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('applyLocalConfigFile', {0});", raw);
+                // 先反序列化检验 JSON 合法性再重新序列化注入，禁止把未校验文本直接拼入 JS 执行
+                object parsedObj = _json.DeserializeObject(raw);
+                if (parsedObj == null) return;
+                string safeJson = _json.Serialize(parsedObj);
+                string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('applyLocalConfigFile', {0});", safeJson);
                 _webView.CoreWebView2.ExecuteScriptAsync(script);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("读取并推送本地配置文件至网页失败", ex);
             }
         }
 
@@ -695,32 +626,9 @@ namespace SalaryTrackerDesktop
 
         private void RefreshMenuChecks()
         {
-            _miModeInteractive.Checked = _settings.WindowMode == AppSettings.ModeDesktopInteractive;
-            _miModeWallpaper.Checked = _settings.WindowMode == AppSettings.ModeWallpaperLayer;
-            _miModeNormal.Checked = _settings.WindowMode == AppSettings.ModeNormalWindow;
-            _miDesktopNavBar.Checked = _settings.ShowDesktopNavBar;
-            _miTaskbarWidget.Checked = _settings.ShowTaskbarWidget;
-            _miDockRight.Checked = _settings.TaskbarDockMode == "right";
-            _miDockLeft.Checked = _settings.TaskbarDockMode == "left";
-            _miDockCenterLeft.Checked = _settings.TaskbarDockMode == "center_left";
-            _miPrivacyMode.Checked = _lastPrivacyMode;
-            _miEcoMode.Checked = _lastEcoMode;
-            _miAutoStart.Checked = AppSettings.IsAutoStartEnabled();
-            for (int i = 0; i < _monitorItems.Count; i++)
+            if (_menuBuilder != null)
             {
-                int mIdx = Convert.ToInt32(_monitorItems[i].Tag);
-                _monitorItems[i].Checked = (mIdx == _settings.TargetMonitorIndex);
-            }
-
-            if (_settings.WindowMode == AppSettings.ModeNormalWindow)
-            {
-                _miToggleFront.Text = "🖥️ 显示主看板窗口 (Alt+Shift+W)";
-            }
-            else
-            {
-                _miToggleFront.Text = _isTemporarilyRaised
-                    ? "📌 贴回壁纸底层（露出桌面图标） (Alt+Shift+W)"
-                    : "🖥️ 浮到最前操作看板 (Alt+Shift+W)";
+                _menuBuilder.RefreshChecks(_settings, _isTemporarilyRaised, _lastPrivacyMode, _lastEcoMode);
             }
         }
 

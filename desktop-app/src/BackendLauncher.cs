@@ -62,8 +62,9 @@ namespace SalaryTrackerDesktop
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("启动本机后端服务进程失败", ex);
                 return false;
             }
         }
@@ -181,8 +182,9 @@ namespace SalaryTrackerDesktop
                 File.WriteAllText(filePath, html, Encoding.UTF8);
                 return new Uri(filePath).AbsoluteUri;
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("清理旧兜底页失败，使用默认本机地址", ex);
                 return LocalDesktopUrl;
             }
         }
@@ -195,13 +197,19 @@ namespace SalaryTrackerDesktop
 
         public static string FindBackendJarPath()
         {
+            string envJar = Environment.GetEnvironmentVariable("SALARY_BACKEND_JAR");
+            if (!string.IsNullOrEmpty(envJar) && File.Exists(envJar))
+            {
+                return envJar;
+            }
+
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string[] candidates = new string[]
             {
+                Path.GetFullPath(Path.Combine(exeDir, "salary-tracker-backend-1.0.0.jar")),
                 Path.GetFullPath(Path.Combine(exeDir, @"..\..\backend\target\salary-tracker-backend-1.0.0.jar")),
                 Path.GetFullPath(Path.Combine(exeDir, @"..\backend\target\salary-tracker-backend-1.0.0.jar")),
-                Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, @"backend\target\salary-tracker-backend-1.0.0.jar")),
-                @"C:\Users\21203\.gemini\antigravity\scratch\salary-tracker-pro\backend\target\salary-tracker-backend-1.0.0.jar"
+                Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, @"backend\target\salary-tracker-backend-1.0.0.jar"))
             };
 
             for (int i = 0; i < candidates.Length; i++)
@@ -274,8 +282,9 @@ namespace SalaryTrackerDesktop
                 _ownedBackendProcess = Process.Start(psi);
                 return _ownedBackendProcess != null;
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("启动本机后端服务进程失败", ex);
                 return false;
             }
         }

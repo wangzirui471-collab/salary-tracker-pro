@@ -1,7 +1,12 @@
-# 构建产物与依赖缓存
+# 构建产物、重复静态分发与依赖缓存
 frontend/node_modules/
+frontend/dist/
+frontend/public/wallpapers_thumbs/
+docs/
 backend/target/
 backend/data/
+backend/src/main/resources/static/
+backend/src/main/resources/shared/
 desktop-app/lib/
 desktop-app/dist/
 desktop-app/assets/

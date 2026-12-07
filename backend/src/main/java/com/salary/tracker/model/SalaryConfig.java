@@ -183,13 +183,17 @@ public class SalaryConfig {
         public void setScale(double scale) { this.scale = scale; }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DialLayout {
         private boolean customPositioned = false;
+        private String presetMode = "classic";
         private DialRect salaryDial = new DialRect(4.0, 14.0, 1.0);
         private DialRect offWorkDial = new DialRect(66.0, 14.0, 1.0);
 
         public boolean isCustomPositioned() { return customPositioned; }
         public void setCustomPositioned(boolean customPositioned) { this.customPositioned = customPositioned; }
+        public String getPresetMode() { return presetMode; }
+        public void setPresetMode(String presetMode) { this.presetMode = presetMode; }
         public DialRect getSalaryDial() { return salaryDial; }
         public void setSalaryDial(DialRect salaryDial) { this.salaryDial = salaryDial; }
         public DialRect getOffWorkDial() { return offWorkDial; }

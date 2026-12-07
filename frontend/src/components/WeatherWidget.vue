@@ -4,11 +4,11 @@
     <button class="weather-pill" @click="openPicker" :title="'点击切换中国城市 · 更新于 ' + (weather?.timeText || '')">
       <span class="weather-city">📍 {{ city }}</span>
       <span class="weather-sep">·</span>
-      <span v-if="loading" class="weather-desc">获取天气中...</span>
-      <span v-else-if="weather" class="weather-desc">
+      <span v-if="weather" class="weather-desc">
         {{ weather.icon }} {{ weather.label }} <strong>{{ weather.temp }}°C</strong>
         <span class="weather-range" v-if="weather.minTemp !== null">（{{ weather.minTemp }}~{{ weather.maxTemp }}°）</span>
       </span>
+      <span v-else-if="loading" class="weather-desc">获取天气中...</span>
       <span v-else class="weather-desc">点击选择城市</span>
       <span class="weather-switch">切换 ▾</span>
     </button>
@@ -152,16 +152,47 @@ function mapWeatherCode(code) {
   return { icon: '🌤️', label: '晴好' }
 }
 
+const WEATHER_CACHE_PREFIX = 'salary_weather_cache_v1_'
+
+function getCacheKey(lat, lon) {
+  return `${WEATHER_CACHE_PREFIX}${Number(lat).toFixed(2)}_${Number(lon).toFixed(2)}`
+}
+
+function loadCachedWeather() {
+  try {
+    const raw = localStorage.getItem(getCacheKey(props.lat, props.lon))
+    if (!raw) return
+    const cached = JSON.parse(raw)
+    if (cached?.data && typeof cached.data.temp === 'number') {
+      weather.value = cached.data
+      lastUpdatedStr.value = cached.updatedAt || ''
+    }
+  } catch {}
+}
+
+function saveCachedWeather(data, updatedStr) {
+  try {
+    localStorage.setItem(getCacheKey(props.lat, props.lon), JSON.stringify({
+      savedAt: Date.now(),
+      updatedAt: updatedStr,
+      data
+    }))
+  } catch {}
+}
+
 async function fetchWeather() {
+  loadCachedWeather()
   loading.value = true
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), 6000) : null
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${props.lat}&longitude=${props.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=1`
-    const res = await fetch(url)
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined)
     if (!res.ok) throw new Error('weather error')
     const data = await res.json()
     const cur = data.current || {}
     const info = mapWeatherCode(cur.weather_code)
-    weather.value = {
+    const nextWeather = {
       icon: info.icon,
       label: info.label,
       temp: Math.round(cur.temperature_2m ?? 0),
@@ -169,11 +200,15 @@ async function fetchWeather() {
       maxTemp: data.daily?.temperature_2m_max?.[0] != null ? Math.round(data.daily.temperature_2m_max[0]) : null,
       timeText: cur.time || ''
     }
+    weather.value = nextWeather
     const now = new Date()
-    lastUpdatedStr.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const updatedStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    lastUpdatedStr.value = updatedStr
+    saveCachedWeather(nextWeather, updatedStr)
   } catch {
-    weather.value = null
+    // 弱网或接口超时保留最近一次本地缓存，避免强行清零闪烁
   } finally {
+    if (timer) clearTimeout(timer)
     loading.value = false
   }
 }
