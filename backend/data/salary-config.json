@@ -88,6 +88,11 @@
       "checkedIn" : true,
       "bonusAmount" : 20.0,
       "checkInTime" : "2026-12-02 09:00:00"
+    },
+    "2026-12-07" : {
+      "checkedIn" : true,
+      "bonusAmount" : 20.0,
+      "checkInTime" : "2026-12-07 13:01:47"
     }
   },
   "skinConfig" : {

@@ -235,8 +235,10 @@ body {
 .desktop-floating-nav {
   position: fixed;
   top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
   z-index: 43;
   display: flex;
   align-items: center;
@@ -244,7 +246,7 @@ body {
   padding: 5px 8px;
   border-radius: 999px;
   opacity: 0.78;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease;
   white-space: nowrap;
   max-width: calc(100vw - 36px);
 }
@@ -340,9 +342,19 @@ body {
     top: auto;
     bottom: 18px;
     left: 18px;
-    transform: none;
+    right: auto;
+    margin: 0;
     max-width: calc(100vw - 385px);
     overflow-x: auto;
+  }
+}
+
+@media (max-height: 830px) and (min-width: 769px) {
+  .app-shell.is-desktop-mode {
+    padding-top: 102px;
+  }
+  .today-stage .drb-box:not(.is-free) .dial-card {
+    zoom: 0.78;
   }
 }
 
@@ -355,8 +367,9 @@ body {
     margin-bottom: 10px;
   }
   .desktop-floating-nav {
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
+    margin: 0 auto;
     max-width: calc(100vw - 24px);
     bottom: 12px;
   }
