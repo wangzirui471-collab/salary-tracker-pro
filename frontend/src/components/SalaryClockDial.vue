@@ -247,18 +247,22 @@ function formatFen(val) {
   gap: 8px;
 }
 .mini-pill {
-  padding: 9px 10px;
+  padding: 8px 5px;
   border-radius: 12px;
   background: var(--soft-bg);
   border: 1px solid var(--border);
   display: grid;
   gap: 2px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
+  min-width: 0;
 }
 .mini-pill strong {
   font-family: "JetBrains Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @media (max-width: 520px) {
   .dial-bottom-kpis {

@@ -30,8 +30,8 @@
     <button class="btn btn-sm" @click="hydrateToast = false">稍后</button>
   </div>
 
-  <!-- 带薪放松 / 摸鱼实时计费条（点开即显示，结束弹出轻松小彩蛋） -->
-  <div v-if="paidBreakActive && loaded" class="glass-card break-floating-pill" :style="themeCssVars">
+  <!-- 带薪放松 / 摸鱼实时计费条（桌面纯净模式放左上工具区下，标准模式放左下角避免压住标题） -->
+  <div v-if="paidBreakActive && loaded" class="glass-card break-floating-pill" :class="{ 'is-standard-mode': !desktopMode }" :style="themeCssVars">
     <span>{{ paidBreakPreset.icon }} {{ paidBreakPreset.label }}</span>
     <strong style="font-family: monospace; color: var(--accent);">{{ formatDurationMs(paidBreakElapsedMs, false) }}</strong>
     <span class="hint">白赚 {{ config?.privacyMode ? '¥***.**' : `¥${formatFen(paidBreakEarned)}` }}</span>
@@ -142,7 +142,11 @@
       <button class="btn btn-sm" @click="togglePaidBreak" :title="paidBreakActive ? '结束带薪放松' : '开启带薪放松计费小彩蛋'">
         {{ paidBreakActive ? '🛑' : '☕' }}
       </button>
-      <button class="btn btn-sm" @click="nextWallpaper" title="换下一张壁纸">换壁纸</button>
+      <button class="btn btn-sm" @click="prevWallpaper(true)" title="上一张壁纸">◀</button>
+      <button class="btn btn-sm" @click="nextWallpaper(true)" title="换下一张壁纸">换壁纸</button>
+      <button class="btn btn-sm" @click="toggleCarousel" :title="config?.skinConfig?.carouselEnabled ? '暂停壁纸自动轮播' : '开启壁纸自动轮播'">
+        {{ config?.skinConfig?.carouselEnabled ? '⏸ 暂停' : '▶ 轮播' }}
+      </button>
       <button
         v-if="isWinAppMode && (winAppStatus.windowMode !== 'wallpaper_layer' || winAppStatus.isRaised)"
         class="btn btn-sm"
@@ -293,15 +297,15 @@
       </div>
     </header>
 
-    <!-- 布局编辑提示栏 -->
-    <div v-if="activePage === 'today' && layoutEditMode && !desktopMode" class="glass-card layout-edit-bar">
+    <!-- 布局编辑提示栏（全模式可用且固定置顶，彻底防止被大表盘挡住） -->
+    <div v-if="activePage === 'today' && layoutEditMode" class="glass-card layout-edit-bar">
       <div style="font-size: 13px; font-weight: 700;">
         📐 自由排版模式：按住表盘顶部的拖动手柄可挪到屏幕任意位置，点 +/- 或拖动右下角 ◢ 可自由放大缩小
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button class="btn btn-sm" @click="applyAvoidLeftIconsLayout">➡️ 躲开桌面左侧图标</button>
         <button class="btn btn-sm" @click="resetDialLayout">恢复默认位置与大小</button>
-        <button class="btn btn-primary btn-sm" @click="layoutEditMode = false">✓ 锁定布局</button>
+        <button class="btn btn-primary btn-sm" @click="toggleLayoutEdit">✓ 锁定布局</button>
       </div>
     </div>
 
@@ -313,6 +317,7 @@
         :editing="layoutEditMode"
         :free-mode="Boolean(config.dialLayout?.customPositioned)"
         :rect="config.dialLayout?.salaryDial"
+        :min-top-px="desktopMode ? 68 : 114"
         @ensure-free="ensureFreeLayout"
         @update:rect="val => { config.dialLayout.salaryDial = val }"
         @commit="saveConfig"
@@ -352,6 +357,7 @@
         :editing="layoutEditMode"
         :free-mode="Boolean(config.dialLayout?.customPositioned)"
         :rect="config.dialLayout?.offWorkDial"
+        :min-top-px="desktopMode ? 68 : 114"
         @ensure-free="ensureFreeLayout"
         @update:rect="val => { config.dialLayout.offWorkDial = val }"
         @commit="saveConfig"
@@ -592,11 +598,27 @@
             <div class="hint">新增性感、可爱、御姐与国风 24 张全风格美女壁纸，并全系加量超跑、风景、旅游、斗破、鬼灭与漫威大片</div>
           </div>
 
-          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
             <label class="hint" style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
               <input type="checkbox" v-model="config.skinConfig.carouselEnabled" @change="saveConfig" />
               自动轮播
             </label>
+            <select
+              v-if="config.skinConfig.carouselEnabled"
+              class="input"
+              style="width: 128px; padding: 5px 8px; font-size: 12px;"
+              v-model.number="config.skinConfig.carouselIntervalSec"
+              @change="saveConfig"
+              title="壁纸自动切换时间间隔"
+            >
+              <option :value="15">每 15 秒</option>
+              <option :value="30">每 30 秒</option>
+              <option :value="60">每 1 分钟 (推荐)</option>
+              <option :value="300">每 5 分钟</option>
+              <option :value="900">每 15 分钟</option>
+              <option :value="1800">每 30 分钟</option>
+              <option :value="3600">每 1 小时</option>
+            </select>
             <label class="hint" style="display: flex; align-items: center; gap: 6px;">
               背景压暗 {{ Math.round((config.skinConfig.bgOverlayOpacity ?? 0) * 100) }}%
               <input type="range" min="0" max="0.6" step="0.05" v-model.number="config.skinConfig.bgOverlayOpacity" @change="saveConfig" />
@@ -605,7 +627,8 @@
               卡片浓度 {{ Math.round((config.skinConfig.cardOpacity ?? 0.44) * 100) }}%
               <input type="range" min="0.20" max="0.88" step="0.02" v-model.number="config.skinConfig.cardOpacity" @change="saveConfig" />
             </label>
-            <button class="btn btn-sm" @click="nextWallpaper">换一张壁纸</button>
+            <button class="btn btn-sm" @click="prevWallpaper(true)">◀ 上一张</button>
+            <button class="btn btn-sm" @click="nextWallpaper(true)">下一张 ▶</button>
           </div>
         </div>
 
@@ -616,6 +639,11 @@
             :class="{ active: skinCategoryFilter === 'all' }"
             @click="skinCategoryFilter = 'all'"
           >全部 ({{ skins.length }})</button>
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'favorites' || config.skinConfig.skinId === 'favorite_user' }"
+            @click="skinCategoryFilter = 'favorites'"
+          >❤️ 我的收藏 ({{ favoriteWallpapersList.length }})</button>
           <button
             class="skin-filter-pill"
             :class="{ active: skinCategoryFilter === 'beauty' }"
@@ -641,6 +669,66 @@
             :class="{ active: skinCategoryFilter === 'classic_cute' }"
             @click="skinCategoryFilter = 'classic_cute'"
           >🎨 全球高赞与萌宠 ({{ classicCuteSkins.length }})</button>
+        </div>
+
+        <!-- 个人收藏夹专属混播视图（切到“我的收藏”筛选胶囊时显示） -->
+        <div v-if="skinCategoryFilter === 'favorites'" style="margin-bottom: 18px; padding: 12px 14px; border-radius: 14px; background: var(--soft-bg); border: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
+            <div class="hint" style="margin: 0;">
+              ❤️ 已收藏 <strong>{{ favoriteWallpapersList.length }}</strong> 张精选壁纸，可随时开启“只播我的收藏”专属混播
+            </div>
+            <button
+              v-if="favoriteWallpapersList.length"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': config.skinConfig.skinId === 'favorite_user' }"
+              @click="selectSkin('favorite_user')"
+            >
+              {{ config.skinConfig.skinId === 'favorite_user' ? '✓ 正在播放我的收藏夹' : '▶ 只播我的收藏壁纸' }}
+            </button>
+          </div>
+          <div v-if="favoriteWallpapersList.length" class="wp-preview-row">
+            <div
+              v-for="(wp, i) in favoriteWallpapersList"
+              :key="`fav_${wp}`"
+              class="wp-thumb"
+              :class="{ active: config.skinConfig.skinId === 'favorite_user' && currentWallpaperIndex === i }"
+              :style="{ backgroundImage: `url('${wp}')` }"
+              @click="pickFavoriteWallpaper(i)"
+            >
+              <button
+                class="wp-fav-btn is-fav"
+                title="取消收藏"
+                @click.stop="toggleFavoriteWallpaper(wp)"
+              >❤️</button>
+            </div>
+          </div>
+          <div v-else class="hint" style="padding: 12px 0;">
+            还没有收藏任何壁纸哦～在下方壁纸预览缩略图右上角点击 🤍，就能把心仪壁纸收进专属收藏夹！
+          </div>
+        </div>
+
+        <!-- 当前选中主题的单张壁纸快速预览与小红心收藏墙（置顶免滚屏） -->
+        <div v-if="skinCategoryFilter !== 'favorites' && currentWallpapers.length && config.skinConfig.skinId !== 'custom_user' && config.skinConfig.skinId !== 'favorite_user'" style="margin-bottom: 18px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div class="hint">当前专题「{{ currentSkin?.name }}」第 {{ currentWallpaperIndex + 1 }} / {{ currentWallpapers.length }} 张（点击固定选用，右上角点 🤍 收藏）：</div>
+          </div>
+          <div class="wp-preview-row">
+            <div
+              v-for="(wp, i) in currentWallpapers"
+              :key="wp"
+              class="wp-thumb"
+              :class="{ active: currentWallpaperIndex === i }"
+              :style="{ backgroundImage: `url('${wp}')` }"
+              @click="pickWallpaper(i)"
+            >
+              <button
+                class="wp-fav-btn"
+                :class="{ 'is-fav': isFavoriteWallpaper(wp) }"
+                :title="isFavoriteWallpaper(wp) ? '移出我的收藏' : '加入我的收藏'"
+                @click.stop="toggleFavoriteWallpaper(wp)"
+              >{{ isFavoriteWallpaper(wp) ? '❤️' : '🤍' }}</button>
+            </div>
+          </div>
         </div>
 
         <!-- 分组0：绝美美女多风格专题（全风格轮播 / 性感迷人 / 元气可爱 / 冷艳御姐 / 国风唯美） -->
@@ -750,20 +838,6 @@
                 <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div v-if="currentWallpapers.length && config.skinConfig.skinId !== 'custom_user'" style="margin-top: 16px;">
-          <div class="hint">点击固定选用「{{ currentSkin?.name }}」中的任意一张壁纸：</div>
-          <div class="wp-preview-row">
-            <div
-              v-for="(wp, i) in currentWallpapers"
-              :key="wp"
-              class="wp-thumb"
-              :class="{ active: currentWallpaperIndex === i }"
-              :style="{ backgroundImage: `url('${wp}')` }"
-              @click="pickWallpaper(i)"
-            ></div>
           </div>
         </div>
       </section>
@@ -1016,7 +1090,7 @@
 
           <div class="setting-switch-row">
             <div>
-              <strong>🇨🇳 自动识别 2026 年中国法定节假日与调休补班</strong>
+              <strong>🇨🇳 自动识别 2026 - 2027 年中国法定节假日与调休补班</strong>
               <div class="hint">自动识别元旦、春节、清明、五一、端午、中秋、国庆放假及对应调休补班日</div>
             </div>
             <button class="btn btn-sm" :class="{ 'btn-primary': config.holidayAutoEnabled !== false }" @click="config.holidayAutoEnabled = !(config.holidayAutoEnabled !== false); saveConfig()">
@@ -1039,7 +1113,7 @@
               <strong>💧 久坐喝水与伸懒腰轻提醒频率</strong>
               <div class="hint">在上班时段按间隔温柔弹出喝水提醒，今日已打卡喝水 {{ hydratedCountToday }} 杯</div>
             </div>
-            <select class="input" style="width: 150px;" v-model.number="config.hydrateReminderMin" @change="saveConfig">
+            <select class="input" style="width: 188px;" v-model.number="config.hydrateReminderMin" @change="saveConfig">
               <option :value="45">每 45 分钟</option>
               <option :value="60">每 60 分钟（推荐）</option>
               <option :value="90">每 90 分钟</option>
@@ -1090,9 +1164,15 @@
     <MotivationWidget
       :today-earned="todayEarnedTotal"
       :month-earned="monthSummary.earnedNow"
+      :base-daily-wage="effectiveBaseDailyWage"
+      :today-target-total="todayTargetTotal"
+      :check-in-bonus="Number(config.checkInBonus || 20)"
+      :collapsed="Boolean(config.motivationCollapsed)"
+      :force-compact="activePage !== 'today'"
       :custom-daily="config.customDailyIncentives || []"
       :custom-monthly="config.customMonthlyIncentives || []"
       :privacy-mode="Boolean(config.privacyMode)"
+      @update:collapsed="onToggleMotivationCollapsed"
       @add-goal="onAddGoal"
       @remove-goal="onRemoveGoal"
       @celebrate-goal="openGoalCelebration"
@@ -1613,9 +1693,16 @@ const customWallpapersMerged = computed(() => {
 })
 
 const currentStyle = computed(() => UI_STYLES.find(s => s.id === config.value?.skinConfig?.styleId) || UI_STYLES[0])
+const favoriteWallpapersList = computed(() => {
+  const arr = config.value?.skinConfig?.favoriteWallpapers
+  return Array.isArray(arr) ? arr : []
+})
 const currentSkin = computed(() => {
   if (config.value?.skinConfig?.skinId === 'custom_user') {
     return { id: 'custom_user', name: '我的自定义壁纸', wallpapers: customWallpapersMerged.value.map(x => x.src) }
+  }
+  if (config.value?.skinConfig?.skinId === 'favorite_user' && favoriteWallpapersList.value.length) {
+    return { id: 'favorite_user', name: '我的收藏精选', wallpapers: favoriteWallpapersList.value }
   }
   return skins.value.find(s => s.id === config.value?.skinConfig?.skinId) || skins.value[0]
 })
@@ -1628,14 +1715,14 @@ const themeCssVars = computed(() => {
     '--accent': st.accent,
     '--secondary': st.secondary,
     '--card-rgb': st.cardBg,
-    '--card-alpha': st.isLight ? Math.max(0.58, baseAlpha) : baseAlpha,
+    '--card-alpha': st.isLight ? Math.max(0.76, baseAlpha) : baseAlpha,
     '--text': st.text,
     '--muted': st.muted,
     '--border': st.border,
     '--glow': st.glow,
     '--radius': st.radius,
     '--soft-bg': st.isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)',
-    '--input-bg': st.isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.50)',
+    '--input-bg': st.isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(15, 23, 42, 0.50)',
     '--text-shadow': st.isLight ? 'none' : '0 1px 8px rgba(0, 0, 0, 0.45)'
   }
 })
@@ -1651,7 +1738,49 @@ function applyWallpaperUrl(url) {
   }
 }
 
-function nextWallpaper() {
+function isFavoriteWallpaper(wp) {
+  return favoriteWallpapersList.value.includes(wp)
+}
+
+function toggleFavoriteWallpaper(wp) {
+  if (!wp || !config.value?.skinConfig) return
+  const list = [...favoriteWallpapersList.value]
+  const idx = list.indexOf(wp)
+  if (idx >= 0) {
+    list.splice(idx, 1)
+  } else {
+    list.unshift(wp)
+  }
+  config.value.skinConfig.favoriteWallpapers = list
+  // 若正在收藏专场且移出了最后一张，回退到首个可用主题避免空白
+  if (config.value.skinConfig.skinId === 'favorite_user' && list.length === 0) {
+    const firstSkin = skins.value[0]
+    if (firstSkin) {
+      config.value.skinConfig.skinId = firstSkin.id
+      config.value.skinConfig.selectedWallpaperIndex = 0
+      currentWallpaperIndex.value = 0
+      if (firstSkin.wallpapers?.length) applyWallpaperUrl(firstSkin.wallpapers[0])
+    }
+  } else if (config.value.skinConfig.skinId === 'favorite_user') {
+    currentWallpaperIndex.value = Math.max(0, Math.min(currentWallpaperIndex.value, list.length - 1))
+    config.value.skinConfig.selectedWallpaperIndex = currentWallpaperIndex.value
+    if (list.length) applyWallpaperUrl(list[currentWallpaperIndex.value])
+  }
+  saveConfig()
+}
+
+function pickFavoriteWallpaper(idx) {
+  const list = favoriteWallpapersList.value
+  if (!list[idx] || !config.value?.skinConfig) return
+  config.value.skinConfig.skinId = 'favorite_user'
+  config.value.skinConfig.selectedWallpaperIndex = idx
+  currentWallpaperIndex.value = idx
+  applyWallpaperUrl(list[idx])
+  restartCarousel()
+  saveConfig()
+}
+
+function nextWallpaper(manual = true) {
   const list = currentWallpapers.value
   if (!list.length) return
   currentWallpaperIndex.value = (currentWallpaperIndex.value + 1) % list.length
@@ -1659,6 +1788,26 @@ function nextWallpaper() {
     config.value.skinConfig.selectedWallpaperIndex = currentWallpaperIndex.value
   }
   applyWallpaperUrl(list[currentWallpaperIndex.value])
+  if (manual !== false) saveConfig()
+}
+
+function prevWallpaper(manual = true) {
+  const list = currentWallpapers.value
+  if (!list.length) return
+  currentWallpaperIndex.value = (currentWallpaperIndex.value - 1 + list.length) % list.length
+  if (config.value?.skinConfig) {
+    config.value.skinConfig.selectedWallpaperIndex = currentWallpaperIndex.value
+  }
+  applyWallpaperUrl(list[currentWallpaperIndex.value])
+  if (manual !== false) saveConfig()
+}
+
+function toggleCarousel() {
+  if (!config.value?.skinConfig) return
+  config.value.skinConfig.carouselEnabled = !config.value.skinConfig.carouselEnabled
+  restartCarousel()
+  saveConfig()
+  pushWinAppTelemetry()
 }
 
 function pickWallpaper(idx) {
@@ -1671,17 +1820,22 @@ function pickWallpaper(idx) {
   }
   applyWallpaperUrl(list[idx])
   saveConfig()
+  pushWinAppTelemetry()
 }
 
 function restartCarousel() {
-  if (carouselTimer) clearInterval(carouselTimer)
+  if (carouselTimer) {
+    clearInterval(carouselTimer)
+    carouselTimer = null
+  }
   const list = currentWallpapers.value
-  if (!list.length || !config.value?.skinConfig?.carouselEnabled || list.length <= 1) return
-  const sec = Math.max(3, Number(config.value.skinConfig.carouselIntervalSec || 8))
-  carouselTimer = setInterval(nextWallpaper, sec * 1000)
+  if (isPowerSaveActive.value || !list.length || !config.value?.skinConfig?.carouselEnabled || list.length <= 1) return
+  const sec = Math.max(5, Number(config.value.skinConfig.carouselIntervalSec || 60))
+  carouselTimer = setInterval(() => nextWallpaper(false), sec * 1000)
 }
 
 function selectSkin(skinId) {
+  if (skinId === 'favorite_user' && !favoriteWallpapersList.value.length) return
   config.value.skinConfig.skinId = skinId
   config.value.skinConfig.selectedWallpaperIndex = 0
   currentWallpaperIndex.value = 0
@@ -1804,7 +1958,15 @@ function switchPage(page) {
 }
 
 function toggleLayoutEdit() {
-  layoutEditMode.value = !layoutEditMode.value
+  const next = !layoutEditMode.value
+  layoutEditMode.value = next
+  if (!next) saveConfig()
+}
+
+function onToggleMotivationCollapsed(val) {
+  if (!config.value) return
+  config.value.motivationCollapsed = Boolean(val)
+  saveConfig()
 }
 
 function ensureFreeLayout() {
@@ -2000,6 +2162,7 @@ function pushWinAppTelemetry() {
       activePage: activePage.value,
       privacyMode: Boolean(config.value?.privacyMode),
       ecoMode: Boolean(config.value?.ecoMode),
+      carouselEnabled: Boolean(config.value?.skinConfig?.carouselEnabled),
       accentColor: currentStyle.value?.accent || '#38bdf8',
       secondaryColor: currentStyle.value?.secondary || '#6366f1',
       isLight: Boolean(currentStyle.value?.isLight),
@@ -2058,6 +2221,7 @@ function createDefaultConfig() {
     soundEnabled: true,
     privacyMode: false,
     ecoMode: false,
+    motivationCollapsed: false,
     holidayAutoEnabled: true,
     offWorkSummaryEnabled: true,
     hydrateReminderMin: 60,
@@ -2101,10 +2265,11 @@ function createDefaultConfig() {
       skinId: 'maltese',
       styleId: 'tech',
       carouselEnabled: true,
-      carouselIntervalSec: 8,
+      carouselIntervalSec: 60,
       cardOpacity: 0.44,
       bgOverlayOpacity: 0,
-      selectedWallpaperIndex: 0
+      selectedWallpaperIndex: 0,
+      favoriteWallpapers: []
     }
   }
   fillPastMonthCheckIns(cfg)
@@ -2119,7 +2284,13 @@ function mergeWithDefaults(parsed) {
     schedules: { ...def.schedules, ...(parsed.schedules || {}) },
     dayOverrides: parsed.dayOverrides || {},
     checkInRecords: parsed.checkInRecords || {},
-    skinConfig: { ...def.skinConfig, ...(parsed.skinConfig || {}) },
+    skinConfig: {
+      ...def.skinConfig,
+      ...(parsed.skinConfig || {}),
+      carouselIntervalSec: Number(parsed.skinConfig?.carouselIntervalSec || 0) <= 10 ? 60 : Number(parsed.skinConfig.carouselIntervalSec),
+      favoriteWallpapers: Array.isArray(parsed.skinConfig?.favoriteWallpapers) ? parsed.skinConfig.favoriteWallpapers : []
+    },
+    motivationCollapsed: Boolean(parsed.motivationCollapsed),
     budgetConfig: {
       ...def.budgetConfig,
       ...(parsed.budgetConfig || {}),
@@ -2240,6 +2411,7 @@ async function saveConfig() {
   }
   showSavedFeedback()
   restartCarousel()
+  pushWinAppTelemetry()
 }
 
 async function reloadFromLocalStorage() {
@@ -2504,7 +2676,10 @@ watch(
   }
 )
 
-watch(isPowerSaveActive, startClockLoop)
+watch(isPowerSaveActive, () => {
+  startClockLoop()
+  if (loaded.value) restartCarousel()
+})
 watch(() => config.value?.hydrateReminderMin, () => { if (loaded.value) restartHydrateTimer() })
 
 watch(
@@ -2520,6 +2695,12 @@ function onGlobalKeyDown(e) {
   if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
     e.preventDefault()
     togglePrivacyMode()
+    return
+  }
+  if (e.key === 'Escape' && layoutEditMode.value) {
+    e.preventDefault()
+    layoutEditMode.value = false
+    saveConfig()
     return
   }
   if (e.key === 'Escape' && isWinAppMode.value && winAppStatus.value.isRaised &&
@@ -2539,10 +2720,12 @@ onMounted(() => {
   }
   window.__salaryDesktopAction = (action, payload) => {
     if (action === 'navigate' && payload) switchPage(String(payload))
-    else if (action === 'nextWallpaper') nextWallpaper()
+    else if (action === 'nextWallpaper') nextWallpaper(true)
+    else if (action === 'prevWallpaper') prevWallpaper(true)
+    else if (action === 'toggleCarousel') toggleCarousel()
     else if (action === 'toggleLayoutEdit') {
       switchPage('today')
-      layoutEditMode.value = !layoutEditMode.value
+      toggleLayoutEdit()
     } else if (action === 'resetLayout') {
       resetDialLayout()
     } else if (action === 'applyAvoidLeftLayout') {

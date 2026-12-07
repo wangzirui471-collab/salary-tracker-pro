@@ -1,7 +1,7 @@
 <template>
   <div class="motivation-dock">
-    <!-- 收起态胶囊 -->
-    <button v-if="collapsed" class="glass-card dock-collapsed" @click="collapsed = false">
+    <!-- 收起态胶囊（非今日主页面时默认自动紧凑收起，避免遮挡列表按钮；可随时点开查看） -->
+    <button v-if="isCompactNow" class="glass-card dock-collapsed" @click="togglePanelOpen(true)">
       <span>🎯</span>
       <span v-if="nextGoal">
         <template v-if="privacyMode">下一小目标进度 <strong>{{ Math.min(100, (currentAmount / Math.max(1, nextGoal.amount)) * 100).toFixed(1) }}%</strong></template>
@@ -20,7 +20,7 @@
         </div>
         <div style="display: flex; gap: 6px;">
           <button class="btn btn-sm" @click="showAll = !showAll">{{ showAll ? '收起列表' : '全部 / 自定义' }}</button>
-          <button class="btn btn-sm" @click="collapsed = true" title="最小化">▾</button>
+          <button class="btn btn-sm" @click="togglePanelOpen(false)" title="收起并记住状态">▾</button>
         </div>
       </div>
 
@@ -99,16 +99,14 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 
-const DEFAULT_DAILY_GOALS = [
+const DAILY_TREAT_GOALS = [
   { amount: 5, icon: '🥤', text: '买一杯蜜雪冰城冰鲜柠檬水' },
   { amount: 15, icon: '☕', text: '炫一杯霸王茶姬 / 生椰拿铁' },
   { amount: 20, icon: '🍟', text: '可以买麦当劳薯条四重奏了！' },
   { amount: 35, icon: '🍖', text: '安排一份豪华猪脚饭加鸡腿卤蛋' },
   { amount: 50, icon: '🍗', text: '可以 v 我 50 买疯狂星期四了！' },
   { amount: 80, icon: '🍲', text: '请自己吃一顿热乎乎的小火锅' },
-  { amount: 120, icon: '🎮', text: '入手一款心仪的精品游戏或盲盒' },
-  { amount: 170, icon: '💼', text: '今日基础日薪满额落袋！' },
-  { amount: 190, icon: '🏆', text: '含签到奖金全额达成，今天血赚！' }
+  { amount: 120, icon: '🎮', text: '入手一款心仪的精品游戏或盲盒' }
 ]
 
 const DEFAULT_MONTHLY_GOALS = [
@@ -125,23 +123,63 @@ const DEFAULT_MONTHLY_GOALS = [
 const props = defineProps({
   todayEarned: { type: Number, default: 0 },
   monthEarned: { type: Number, default: 0 },
+  baseDailyWage: { type: Number, default: 170 },
+  todayTargetTotal: { type: Number, default: 190 },
+  checkInBonus: { type: Number, default: 20 },
+  collapsed: { type: Boolean, default: false },
+  forceCompact: { type: Boolean, default: false },
   customDaily: { type: Array, default: () => [] },
   customMonthly: { type: Array, default: () => [] },
   privacyMode: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['add-goal', 'remove-goal', 'celebrate-goal', 'milestone-unlocked'])
+const emit = defineEmits(['add-goal', 'remove-goal', 'celebrate-goal', 'milestone-unlocked', 'update:collapsed'])
 
 const tab = ref('daily')
-const collapsed = ref(false)
 const showAll = ref(false)
+const tempExpandedInOtherPage = ref(false)
 const newAmount = ref('')
 const newText = ref('')
+
+// 当切换到其他子页面时默认紧凑折叠不遮挡表单按钮；回主表盘后按本地保存的 collapsed 状态显示
+watch(
+  () => props.forceCompact,
+  (val) => {
+    if (val) tempExpandedInOtherPage.value = false
+  }
+)
+
+const isCompactNow = computed(() => {
+  if (props.forceCompact) return !tempExpandedInOtherPage.value
+  return Boolean(props.collapsed)
+})
+
+function togglePanelOpen(open) {
+  if (props.forceCompact) {
+    tempExpandedInOtherPage.value = open
+  } else {
+    emit('update:collapsed', !open)
+  }
+}
+
+// 动态生成与当前真实薪资设置匹配的日薪激励档位
+const dynamicDailyDefaults = computed(() => {
+  const fullTarget = Math.max(0, Math.round(Number(props.todayTargetTotal || 0)))
+  const baseTarget = Math.max(0, Math.round(Number(props.baseDailyWage || 0)))
+  const list = DAILY_TREAT_GOALS.filter(g => fullTarget <= 0 || g.amount < (baseTarget > 0 ? baseTarget : fullTarget) - 5)
+  if (baseTarget > 0) {
+    list.push({ amount: baseTarget, icon: '💼', text: `今日基础日薪（¥${baseTarget}）满额落袋！` })
+  }
+  if (fullTarget > baseTarget + 1) {
+    list.push({ amount: fullTarget, icon: '🏆', text: `今日含补贴全额目标（¥${fullTarget}）达成，血赚！` })
+  }
+  return list
+})
 
 const currentAmount = computed(() => (tab.value === 'daily' ? props.todayEarned : props.monthEarned))
 
 const activeGoals = computed(() => {
-  const base = (tab.value === 'daily' ? DEFAULT_DAILY_GOALS : DEFAULT_MONTHLY_GOALS).map(g => ({ ...g, isCustom: false }))
+  const base = (tab.value === 'daily' ? dynamicDailyDefaults.value : DEFAULT_MONTHLY_GOALS).map(g => ({ ...g, isCustom: false }))
   const custom = (tab.value === 'daily' ? props.customDaily : props.customMonthly).map((g, i) => ({
     ...g,
     icon: g.icon || '🌟',
@@ -158,7 +196,6 @@ const latestUnlocked = computed(() => {
 
 const nextGoal = computed(() => activeGoals.value.find(g => currentAmount.value < g.amount) || null)
 
-// 监测实时金额跨越里程碑，温和触发解压提醒（忽略首次加载时已经解锁的旧目标）
 let initializedDaily = false
 let lastDailyAmount = 0
 watch(
@@ -169,7 +206,7 @@ watch(
       lastDailyAmount = val
       return
     }
-    const allDaily = [...DEFAULT_DAILY_GOALS, ...(props.customDaily || [])].sort((a, b) => a.amount - b.amount)
+    const allDaily = [...dynamicDailyDefaults.value, ...(props.customDaily || [])].sort((a, b) => a.amount - b.amount)
     for (const g of allDaily) {
       if (lastDailyAmount < g.amount && val >= g.amount) {
         emit('milestone-unlocked', g)
@@ -202,7 +239,7 @@ function submitGoal() {
   max-width: calc(100vw - 36px);
 }
 .dock-collapsed {
-  padding: 9px 14px;
+  padding: 8px 14px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;

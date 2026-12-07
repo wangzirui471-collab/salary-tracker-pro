@@ -21,6 +21,8 @@ namespace SalaryTrackerDesktop
         public int TaskbarCustomX { get; set; }
         public string TaskbarDockMode { get; set; }
         public bool ShowDesktopNavBar { get; set; }
+        public int NavBarCustomX { get; set; }
+        public int NavBarCustomY { get; set; }
         public int TargetMonitorIndex { get; set; }
         public bool PreferLocalBackend { get; set; }
 
@@ -32,6 +34,8 @@ namespace SalaryTrackerDesktop
             TaskbarCustomX = -1;
             TaskbarDockMode = "right";
             ShowDesktopNavBar = true;
+            NavBarCustomX = -1;
+            NavBarCustomY = -1;
             TargetMonitorIndex = 0;
             PreferLocalBackend = true;
         }
@@ -42,6 +46,8 @@ namespace SalaryTrackerDesktop
             s.WindowMode = ModeWallpaperLayer;
             s.SettingsVersion = CurrentSettingsVersion;
             s.ShowDesktopNavBar = true;
+            s.NavBarCustomX = -1;
+            s.NavBarCustomY = -1;
             s.TargetMonitorIndex = 0;
             return s;
         }

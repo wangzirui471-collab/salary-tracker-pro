@@ -53,6 +53,16 @@ public class SalaryService {
             "2026-01-04", "2026-02-14", "2026-02-28", "2026-05-09", "2026-09-20", "2026-10-10"
     ));
 
+    private static final Set<String> CN_2027_HOLIDAYS = new HashSet<>(Arrays.asList(
+            "2027-01-01", "2027-01-02", "2027-01-03",
+            "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
+            "2027-04-05",
+            "2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04", "2027-05-05",
+            "2027-06-09",
+            "2027-09-15",
+            "2027-10-01", "2027-10-02", "2027-10-03", "2027-10-04", "2027-10-05", "2027-10-06", "2027-10-07"
+    ));
+
     private SalaryConfig config;
 
     private static File resolveStorageFile() {
@@ -260,9 +270,17 @@ public class SalaryService {
         payload.put("todayIsWorkDay", todayIsWorkDay);
         payload.put("checkedInToday", checkedInToday);
         payload.put("todayCheckInRecord", todayCheckIn);
-        payload.put("storagePath", storageFile.getAbsolutePath());
+        payload.put("storagePath", getNormalizedStoragePath());
         payload.put("lastSavedAt", lastSavedAt);
         return payload;
+    }
+
+    private String getNormalizedStoragePath() {
+        try {
+            return storageFile.toPath().toAbsolutePath().normalize().toString();
+        } catch (Exception e) {
+            return storageFile.getAbsolutePath().replace("\\\\", "\\");
+        }
     }
 
     public boolean isWorkDay(LocalDate date, SalaryConfig cfg) {
@@ -273,7 +291,7 @@ public class SalaryService {
             return true;
         }
         if (cfg.isHolidayAutoEnabled()) {
-            if (CN_2026_HOLIDAYS.contains(key)) return false;
+            if (CN_2026_HOLIDAYS.contains(key) || CN_2027_HOLIDAYS.contains(key)) return false;
             if (CN_2026_MAKEUP_WORKDAYS.contains(key)) return true;
         }
 
@@ -400,6 +418,8 @@ public class SalaryService {
         if (cfg.getHydrateReminderMin() < 0) cfg.setHydrateReminderMin(60);
         if (cfg.getPaydayDay() < 1 || cfg.getPaydayDay() > 31) cfg.setPaydayDay(15);
         if (cfg.getSkinConfig().getSelectedWallpaperIndex() < 0) cfg.getSkinConfig().setSelectedWallpaperIndex(0);
+        if (cfg.getSkinConfig().getFavoriteWallpapers() == null) cfg.getSkinConfig().setFavoriteWallpapers(new ArrayList<>());
+        if (cfg.getSkinConfig().getCarouselIntervalSec() <= 10) cfg.getSkinConfig().setCarouselIntervalSec(60);
         if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
         if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
         if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));

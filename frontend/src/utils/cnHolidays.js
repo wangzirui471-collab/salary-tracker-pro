@@ -1,4 +1,4 @@
-// 2026 年中国法定节假日与调休补班对照表
+// 2026 - 2027 年中国法定节假日与调休补班对照表
 export const CN_HOLIDAYS_2026 = {
   '2026-01-01': '元旦放假',
   '2026-01-02': '元旦放假',
@@ -35,6 +35,34 @@ export const CN_HOLIDAYS_2026 = {
   '2026-10-07': '国庆假期'
 }
 
+export const CN_HOLIDAYS_2027 = {
+  '2027-01-01': '元旦放假',
+  '2027-01-02': '元旦放假',
+  '2027-01-03': '元旦放假',
+  '2027-02-06': '除夕放假',
+  '2027-02-07': '春节初一',
+  '2027-02-08': '春节假期',
+  '2027-02-09': '春节假期',
+  '2027-02-10': '春节假期',
+  '2027-02-11': '春节假期',
+  '2027-02-12': '春节假期',
+  '2027-04-05': '清明节',
+  '2027-05-01': '劳动节',
+  '2027-05-02': '五一假期',
+  '2027-05-03': '五一假期',
+  '2027-05-04': '五一假期',
+  '2027-05-05': '五一假期',
+  '2027-06-09': '端午节',
+  '2027-09-15': '中秋节',
+  '2027-10-01': '国庆节',
+  '2027-10-02': '国庆假期',
+  '2027-10-03': '国庆假期',
+  '2027-10-04': '国庆假期',
+  '2027-10-05': '国庆假期',
+  '2027-10-06': '国庆假期',
+  '2027-10-07': '国庆假期'
+}
+
 export const CN_MAKEUP_WORKDAYS_2026 = {
   '2026-01-04': '元旦调休补班',
   '2026-02-14': '春节调休补班',
@@ -45,8 +73,9 @@ export const CN_MAKEUP_WORKDAYS_2026 = {
 }
 
 export function getCnHolidayInfo(dateKey) {
-  if (CN_HOLIDAYS_2026[dateKey]) {
-    return { type: 'holiday', name: CN_HOLIDAYS_2026[dateKey] }
+  const holidayName = CN_HOLIDAYS_2026[dateKey] || CN_HOLIDAYS_2027[dateKey]
+  if (holidayName) {
+    return { type: 'holiday', name: holidayName }
   }
   if (CN_MAKEUP_WORKDAYS_2026[dateKey]) {
     return { type: 'makeup', name: CN_MAKEUP_WORKDAYS_2026[dateKey] }

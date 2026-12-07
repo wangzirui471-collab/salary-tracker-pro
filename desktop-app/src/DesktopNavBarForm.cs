@@ -24,6 +24,8 @@ namespace SalaryTrackerDesktop
 
         private bool _shouldBeVisible;
         private bool _privacyMode;
+        private bool _isLight;
+        private bool _carouselEnabled;
         private int _monitorIndex;
         private Color _accentColor;
         private Color _secondaryColor;
@@ -33,26 +35,40 @@ namespace SalaryTrackerDesktop
         private Point _dragStartMouse;
         private Point _dragStartPos;
         private bool _hasCustomPos;
+        private int _customX;
+        private int _customY;
         private Rectangle _gripRect;
 
         public event Action<string, string> ActionRequested;
+        public event Action<int, int> PositionCommitted;
 
         public DesktopNavBarForm(ContextMenuStrip sharedMenu, int monitorIndex, bool visibleOnStart)
+            : this(sharedMenu, monitorIndex, visibleOnStart, -1, -1)
+        {
+        }
+
+        public DesktopNavBarForm(ContextMenuStrip sharedMenu, int monitorIndex, bool visibleOnStart, int customX, int customY)
         {
             _contextMenu = sharedMenu;
             _monitorIndex = monitorIndex;
             _shouldBeVisible = visibleOnStart;
+            _carouselEnabled = true;
+            _customX = customX;
+            _customY = customY;
+            _hasCustomPos = (customX >= 0 && customY >= 0);
             _accentColor = Color.FromArgb(56, 189, 248);
             _secondaryColor = Color.FromArgb(99, 102, 241);
             _hoveredIndex = -1;
 
             _items = new List<NavBarItem>();
             AddItem("open_page", "month", "月总览");
-            AddItem("open_page", "finance", "算账计划");
+            AddItem("open_page", "finance", "算账");
             AddItem("open_page", "theme", "换皮肤");
-            AddItem("open_page", "settings", "工资设置");
+            AddItem("open_page", "settings", "设置");
             AddItem("edit_layout", "", "调表盘");
+            AddItem("prev_wallpaper", "", "◀");
             AddItem("next_wallpaper", "", "换壁纸");
+            AddItem("toggle_carousel", "", "⏸ 暂停");
             AddItem("toggle_privacy", "", "防偷看");
 
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -101,6 +117,8 @@ namespace SalaryTrackerDesktop
             {
                 _monitorIndex = monitorIndex;
                 _hasCustomPos = false;
+                _customX = -1;
+                _customY = -1;
                 if (_shouldBeVisible && IsHandleCreated)
                 {
                     RepositionAndPlaceBottom(true);
@@ -123,13 +141,26 @@ namespace SalaryTrackerDesktop
 
         public void UpdateThemeAndPrivacy(bool privacyMode, string accentHex, string secondaryHex)
         {
-            bool changed = (_privacyMode != privacyMode);
+            UpdateThemeAndPrivacy(privacyMode, _isLight, _carouselEnabled, accentHex, secondaryHex);
+        }
+
+        public void UpdateThemeAndPrivacy(bool privacyMode, bool isLight, bool carouselEnabled, string accentHex, string secondaryHex)
+        {
+            bool labelChanged = (_privacyMode != privacyMode) || (_carouselEnabled != carouselEnabled);
+            bool changed = labelChanged || (_isLight != isLight);
             _privacyMode = privacyMode;
+            _isLight = isLight;
+            _carouselEnabled = carouselEnabled;
+
             for (int i = 0; i < _items.Count; i++)
             {
                 if (_items[i].Command == "toggle_privacy")
                 {
                     _items[i].Label = privacyMode ? "已隐私" : "防偷看";
+                }
+                else if (_items[i].Command == "toggle_carousel")
+                {
+                    _items[i].Label = carouselEnabled ? "⏸ 暂停" : "▶ 轮播";
                 }
             }
 
@@ -141,9 +172,15 @@ namespace SalaryTrackerDesktop
                 _secondaryColor = nextS;
                 changed = true;
             }
-            if (changed && IsHandleCreated && Visible)
+            if (changed && IsHandleCreated)
             {
-                Invalidate();
+                BackColor = _isLight ? Color.FromArgb(242, 246, 250) : Color.FromArgb(14, 20, 38);
+                if (labelChanged)
+                {
+                    RecalculateLayout();
+                    if (Visible) RepositionAndPlaceBottom(false);
+                }
+                if (Visible) Invalidate();
             }
         }
 
@@ -245,12 +282,21 @@ namespace SalaryTrackerDesktop
             Rectangle work = sc.WorkingArea;
             float scale = GetDpiScale();
 
+            int targetX = _customX >= 0 ? _customX : Left;
+            int targetY = _customY >= 0 ? _customY : Top;
+
             int x = _hasCustomPos
-                ? Math.Max(work.Left + 8, Math.Min(Left, work.Right - Width - 8))
+                ? Math.Max(work.Left + 8, Math.Min(targetX, work.Right - Width - 8))
                 : work.Left + (work.Width - Width) / 2;
             int y = _hasCustomPos
-                ? Math.Max(work.Top + 6, Math.Min(Top, work.Bottom - Height - 8))
+                ? Math.Max(work.Top + 6, Math.Min(targetY, work.Bottom - Height - 8))
                 : work.Top + (int)(12 * scale);
+
+            if (_hasCustomPos)
+            {
+                _customX = x;
+                _customY = y;
+            }
 
             Location = new Point(x, y);
             uint flags = DesktopEmbedder.SWP_NOACTIVATE | (forceShow ? DesktopEmbedder.SWP_SHOWWINDOW : 0u);
@@ -344,7 +390,16 @@ namespace SalaryTrackerDesktop
             if (_dragging && e.Button == MouseButtons.Left)
             {
                 _dragging = false;
-                if (_movedEnough) _hasCustomPos = true;
+                if (_movedEnough)
+                {
+                    _hasCustomPos = true;
+                    _customX = Location.X;
+                    _customY = Location.Y;
+                    if (PositionCommitted != null)
+                    {
+                        PositionCommitted(_customX, _customY);
+                    }
+                }
             }
         }
 
@@ -377,19 +432,25 @@ namespace SalaryTrackerDesktop
             float scale = GetDpiScale();
             float r = Height / 2.0f;
 
+            Color bgTop = _isLight ? Color.FromArgb(240, 248, 250, 252) : Color.FromArgb(242, 16, 22, 42);
+            Color bgBot = _isLight ? Color.FromArgb(240, 234, 240, 248) : Color.FromArgb(242, 24, 32, 58);
+            Color borderCol = _isLight ? Color.FromArgb(95, 15, 23, 42) : Color.FromArgb(115, 255, 255, 255);
+            Color dotCol = _isLight ? Color.FromArgb(145, 71, 85, 105) : Color.FromArgb(145, 203, 213, 225);
+            Color normalTextCol = _isLight ? Color.FromArgb(242, 15, 23, 42) : Color.FromArgb(236, 226, 232, 240);
+
             using (GraphicsPath bgPath = AppIconHelper.CreateRoundedRect(0.5f, 0.5f, Width - 1.5f, Height - 1.5f, r))
             using (LinearGradientBrush bgBrush = new LinearGradientBrush(
                 new Rectangle(0, 0, Width, Height),
-                Color.FromArgb(242, 16, 22, 42),
-                Color.FromArgb(242, 24, 32, 58), 15f))
-            using (Pen borderPen = new Pen(Color.FromArgb(115, 255, 255, 255), 1.1f))
+                bgTop,
+                bgBot, 15f))
+            using (Pen borderPen = new Pen(borderCol, 1.1f))
             {
                 g.FillPath(bgBrush, bgPath);
                 g.DrawPath(borderPen, bgPath);
             }
 
             // 左侧小抓手圆点（提示桌面用户可拖动该操作条）
-            using (SolidBrush dotBrush = new SolidBrush(Color.FromArgb(145, 203, 213, 225)))
+            using (SolidBrush dotBrush = new SolidBrush(dotCol))
             {
                 float dotSize = Math.Max(2.2f, 2.5f * scale);
                 float gx = _gripRect.Left + _gripRect.Width * 0.3f;
@@ -410,7 +471,8 @@ namespace SalaryTrackerDesktop
                 for (int i = 0; i < _items.Count; i++)
                 {
                     NavBarItem it = _items[i];
-                    bool isActiveHighlight = (it.Command == "toggle_privacy" && _privacyMode);
+                    bool isActiveHighlight = (it.Command == "toggle_privacy" && _privacyMode) ||
+                                             (it.Command == "toggle_carousel" && !_carouselEnabled);
                     bool isHover = (i == _hoveredIndex);
 
                     if (isActiveHighlight || isHover)
@@ -419,7 +481,7 @@ namespace SalaryTrackerDesktop
                             it.Rect.Left, it.Rect.Top, it.Rect.Width, it.Rect.Height, it.Rect.Height / 2.0f))
                         using (Brush pillBrush = isActiveHighlight
                             ? (Brush)new LinearGradientBrush(it.Rect, _accentColor, _secondaryColor, 0f)
-                            : (Brush)new SolidBrush(Color.FromArgb(65, _accentColor)))
+                            : (Brush)new SolidBrush(Color.FromArgb(_isLight ? 160 : 65, _accentColor)))
                         {
                             g.FillPath(pillBrush, pill);
                         }
@@ -427,7 +489,7 @@ namespace SalaryTrackerDesktop
 
                     using (SolidBrush txtBrush = new SolidBrush(isHover || isActiveHighlight
                         ? Color.White
-                        : Color.FromArgb(236, 226, 232, 240)))
+                        : normalTextCol))
                     {
                         g.DrawString(it.Label, btnFont, txtBrush, it.Rect, sf);
                     }

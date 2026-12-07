@@ -19,7 +19,7 @@
       <span class="drb-handle">⋮⋮ 拖动 · {{ title }}</span>
       <div class="drb-scale-ctrl" @pointerdown.stop>
         <button class="drb-btn" @click="stepScale(-0.05)" title="缩小">−</button>
-        <span class="drb-pct">{{ Math.round(scale * 100) }}%</span>
+        <span class="drb-pct">{{ Math.round(rawScale * 100) }}%</span>
         <button class="drb-btn" @click="stepScale(0.05)" title="放大">+</button>
       </div>
     </div>
@@ -42,12 +42,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps({
   title: { type: String, default: '表盘' },
   editing: { type: Boolean, default: false },
   freeMode: { type: Boolean, default: false },
+  minTopPx: { type: Number, default: 112 },
   rect: {
     type: Object,
     default: () => ({ leftPct: 4, topPct: 14, scale: 1 })
@@ -58,15 +59,88 @@ const emit = defineEmits(['ensure-free', 'update:rect', 'commit'])
 
 const boxRef = ref(null)
 const isDragging = ref(false)
+const viewportW = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
+const viewportH = ref(typeof window !== 'undefined' ? window.innerHeight : 900)
+const baseW = ref(390)
+const baseH = ref(470)
 
-const scale = computed(() => Math.min(1.35, Math.max(0.65, Number(props.rect?.scale ?? 1))))
+let resizeObserver = null
+
+function updateViewportAndBase() {
+  viewportW.value = Math.max(320, window.innerWidth)
+  viewportH.value = Math.max(320, window.innerHeight)
+  if (boxRef.value) {
+    baseW.value = boxRef.value.offsetWidth || 390
+    baseH.value = boxRef.value.offsetHeight || 470
+  }
+}
+
+onMounted(() => {
+  updateViewportAndBase()
+  window.addEventListener('resize', updateViewportAndBase)
+  if (typeof ResizeObserver !== 'undefined' && boxRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      if (boxRef.value) {
+        baseW.value = boxRef.value.offsetWidth || 390
+        baseH.value = boxRef.value.offsetHeight || 470
+      }
+    })
+    resizeObserver.observe(boxRef.value)
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updateViewportAndBase)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
+})
+
+function clamp(val, min, max) {
+  return Math.min(max, Math.max(min, val))
+}
+
+const rawScale = computed(() => clamp(Number(props.rect?.scale ?? 1), 0.65, 1.35))
+
+// 仅在渲染阶段做视口保护（绝不覆写用户原本在大屏保存的 rect.scale）
+const effectiveScale = computed(() => {
+  const s = rawScale.value
+  const vw = viewportW.value
+  const vh = viewportH.value
+  if (vw <= 768) return 1
+  const safeTop = props.editing ? Math.max(props.minTopPx, 108) : props.minTopPx
+  const maxWidthScale = Math.max(0.65, (vw * 0.455) / Math.max(1, baseW.value))
+  const maxHeightScale = Math.max(0.65, (vh - safeTop - 22) / Math.max(1, baseH.value))
+  const fitCap = props.freeMode
+    ? Math.min(maxWidthScale, maxHeightScale, 1.35)
+    : Math.min(maxHeightScale, 1.35)
+  return Number(clamp(s, 0.65, Math.max(0.65, fitCap)).toFixed(3))
+})
+
+const clampedFreePos = computed(() => {
+  const vw = viewportW.value
+  const vh = viewportH.value
+  const s = effectiveScale.value
+  const renderedW = baseW.value * s
+  const renderedH = baseH.value * s
+  const minTop = props.editing ? Math.max(props.minTopPx, 108) : props.minTopPx
+  const maxLeft = Math.max(12, vw - renderedW - 12)
+  const maxTop = Math.max(minTop, vh - Math.min(renderedH, vh - minTop - 16) - 16)
+  const rawLeft = (Number(props.rect?.leftPct ?? 4) / 100) * vw
+  const rawTop = (Number(props.rect?.topPct ?? 14) / 100) * vh
+  return {
+    leftPx: clamp(rawLeft, 12, maxLeft),
+    topPx: clamp(rawTop, minTop, maxTop)
+  }
+})
 
 const boxStyle = computed(() => {
-  const s = scale.value
+  const s = effectiveScale.value
   if (props.freeMode) {
     return {
-      left: `${props.rect.leftPct}%`,
-      top: `${props.rect.topPct}%`,
+      left: `${clampedFreePos.value.leftPx}px`,
+      top: `${clampedFreePos.value.topPx}px`,
       transform: `scale(${s})`,
       transformOrigin: 'top left'
     }
@@ -85,21 +159,17 @@ function measureCurrentPct() {
   return {
     leftPct: Number(((r.left / vw) * 100).toFixed(2)),
     topPct: Number(((r.top / vh) * 100).toFixed(2)),
-    scale: scale.value
+    scale: rawScale.value
   }
 }
 
 defineExpose({ measureCurrentPct })
 
-function clamp(val, min, max) {
-  return Math.min(max, Math.max(min, val))
-}
-
 function stepScale(delta) {
   if (!props.freeMode) {
     emit('ensure-free')
   }
-  const nextScale = Number(clamp(scale.value + delta, 0.65, 1.35).toFixed(2))
+  const nextScale = Number(clamp(rawScale.value + delta, 0.65, 1.35).toFixed(2))
   emit('update:rect', { ...props.rect, scale: nextScale })
   emit('commit')
 }
@@ -119,10 +189,12 @@ function onDragStart(e) {
   const vh = Math.max(1, window.innerHeight)
   const startX = e.clientX
   const startY = e.clientY
-  const origLeftPx = (startRect.leftPct / 100) * vw
-  const origTopPx = (startRect.topPct / 100) * vh
-  const boxW = (boxRef.value?.offsetWidth || 380) * scale.value
-  const boxH = (boxRef.value?.offsetHeight || 420) * scale.value
+  const origLeftPx = clampedFreePos.value.leftPx
+  const origTopPx = clampedFreePos.value.topPx
+  const s = effectiveScale.value
+  const renderedW = (boxRef.value?.offsetWidth || 390) * s
+  const renderedH = (boxRef.value?.offsetHeight || 470) * s
+  const minTop = Math.max(props.minTopPx, 108)
 
   isDragging.value = true
   const target = e.currentTarget
@@ -131,10 +203,10 @@ function onDragStart(e) {
   const onMove = (ev) => {
     const dx = ev.clientX - startX
     const dy = ev.clientY - startY
-    const maxLeftPx = Math.max(20, vw - Math.min(boxW, vw * 0.85))
-    const maxTopPx = Math.max(20, vh - Math.min(boxH * 0.45, vh * 0.82))
-    const nextLeftPx = clamp(origLeftPx + dx, 6, maxLeftPx)
-    const nextTopPx = clamp(origTopPx + dy, 8, maxTopPx)
+    const maxLeftPx = Math.max(12, vw - renderedW - 12)
+    const maxTopPx = Math.max(minTop, vh - Math.min(renderedH, vh - minTop - 16) - 16)
+    const nextLeftPx = clamp(origLeftPx + dx, 12, maxLeftPx)
+    const nextTopPx = clamp(origTopPx + dy, minTop, maxTopPx)
     emit('update:rect', {
       ...startRect,
       leftPct: Number(((nextLeftPx / vw) * 100).toFixed(2)),
@@ -169,7 +241,7 @@ function onResizeStart(e) {
   const startX = e.clientX
   const startY = e.clientY
   const origScale = Number(startRect.scale ?? 1)
-  const baseWidth = boxRef.value?.offsetWidth || 380
+  const baseWidth = boxRef.value?.offsetWidth || 390
 
   isDragging.value = true
   const target = e.currentTarget
@@ -229,7 +301,7 @@ function onResizeStart(e) {
   height: 30px;
   padding: 0 10px;
   border-radius: 999px;
-  background: rgba(var(--card-rgb, 15, 23, 42), 0.92);
+  background: rgba(var(--card-rgb, 15, 23, 42), 0.94);
   border: 1px solid var(--accent, #38bdf8);
   color: var(--text, #f8fafc);
   display: flex;

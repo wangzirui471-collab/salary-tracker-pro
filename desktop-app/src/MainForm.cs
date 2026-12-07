@@ -62,8 +62,14 @@ namespace SalaryTrackerDesktop
             _taskbarWidget.ToggleMainRequested += OnToggleFrontRequested;
             _taskbarWidget.CustomPositionCommitted += OnTaskbarCustomXCommitted;
 
-            _desktopNavBar = new DesktopNavBarForm(_menu, _settings.TargetMonitorIndex, _settings.ShowDesktopNavBar && _settings.WindowMode == AppSettings.ModeWallpaperLayer);
+            _desktopNavBar = new DesktopNavBarForm(
+                _menu,
+                _settings.TargetMonitorIndex,
+                _settings.ShowDesktopNavBar && _settings.WindowMode == AppSettings.ModeWallpaperLayer,
+                _settings.NavBarCustomX,
+                _settings.NavBarCustomY);
             _desktopNavBar.ActionRequested += OnDesktopNavBarAction;
+            _desktopNavBar.PositionCommitted += OnNavBarPositionCommitted;
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = AppIconHelper.CreateManagedAppIcon(32);
@@ -257,7 +263,12 @@ namespace SalaryTrackerDesktop
                     }
 
                     _taskbarWidget.UpdateTelemetry(snap);
-                    _desktopNavBar.UpdateThemeAndPrivacy(snap.PrivacyMode, snap.AccentColor, snap.SecondaryColor);
+                    _desktopNavBar.UpdateThemeAndPrivacy(
+                        snap.PrivacyMode,
+                        snap.IsLight,
+                        GetBool(msg, "carouselEnabled", true),
+                        snap.AccentColor,
+                        snap.SecondaryColor);
 
                     string trayText = snap.PrivacyMode
                         ? string.Format("实时工资看板（隐私模式）\n{0} {1}", snap.StatusText, snap.CountdownDigits)
@@ -401,9 +412,17 @@ namespace SalaryTrackerDesktop
             {
                 CallWebAction("toggleLayoutEdit", null, true);
             }
+            else if (cmd == "prev_wallpaper")
+            {
+                CallWebAction("prevWallpaper", null, false);
+            }
             else if (cmd == "next_wallpaper")
             {
                 CallWebAction("nextWallpaper", null, false);
+            }
+            else if (cmd == "toggle_carousel")
+            {
+                CallWebAction("toggleCarousel", null, false);
             }
             else if (cmd == "toggle_privacy")
             {
@@ -612,6 +631,8 @@ namespace SalaryTrackerDesktop
         private void SwitchTargetMonitor(int monitorIndex)
         {
             _settings.TargetMonitorIndex = monitorIndex;
+            _settings.NavBarCustomX = -1;
+            _settings.NavBarCustomY = -1;
             _settings.Save();
             _desktopNavBar.SetMonitorIndex(monitorIndex);
             if (_settings.WindowMode != AppSettings.ModeNormalWindow)
@@ -655,6 +676,13 @@ namespace SalaryTrackerDesktop
             _settings.TaskbarDockMode = "custom";
             _settings.Save();
             RefreshMenuChecks();
+        }
+
+        private void OnNavBarPositionCommitted(int x, int y)
+        {
+            _settings.NavBarCustomX = x;
+            _settings.NavBarCustomY = y;
+            _settings.Save();
         }
 
         private void OnToggleAutoStart(object sender, EventArgs e)

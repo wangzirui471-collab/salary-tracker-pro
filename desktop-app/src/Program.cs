@@ -114,7 +114,7 @@ namespace SalaryTrackerDesktop
 
                 using (ContextMenuStrip m = new ContextMenuStrip())
                 using (TaskbarWidgetForm widget = new TaskbarWidgetForm(m, cfg.TaskbarDockMode, cfg.TaskbarCustomX, false))
-                using (DesktopNavBarForm navBar = new DesktopNavBarForm(m, cfg.TargetMonitorIndex, false))
+                using (DesktopNavBarForm navBar = new DesktopNavBarForm(m, cfg.TargetMonitorIndex, false, cfg.NavBarCustomX, cfg.NavBarCustomY))
                 {
                     TelemetrySnapshot snap = new TelemetrySnapshot();
                     snap.TodayEarned = 73.52;
@@ -125,7 +125,7 @@ namespace SalaryTrackerDesktop
                     snap.ProgressPct = 31.5;
                     snap.PrivacyMode = true;
                     widget.UpdateTelemetry(snap);
-                    navBar.UpdateThemeAndPrivacy(true, "#38bdf8", "#6366f1");
+                    navBar.UpdateThemeAndPrivacy(true, true, false, "#38bdf8", "#6366f1");
                     log("[PASS] 底部任务栏小条与桌面顶部可点击操作条初始化通过");
                 }
 

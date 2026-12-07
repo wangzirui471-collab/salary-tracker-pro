@@ -276,14 +276,16 @@ public class SalaryConfig {
         public void setText(String text) { this.text = text; }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SkinConfig {
         private String skinId = "maltese";
         private String styleId = "tech";
         private boolean carouselEnabled = true;
-        private int carouselIntervalSec = 8;
+        private int carouselIntervalSec = 60;
         private double cardOpacity = 0.44;
         private double bgOverlayOpacity = 0.0;
         private int selectedWallpaperIndex = 0;
+        private List<String> favoriteWallpapers = new ArrayList<>();
 
         public String getSkinId() { return skinId; }
         public void setSkinId(String skinId) { this.skinId = skinId; }
@@ -299,6 +301,8 @@ public class SalaryConfig {
         public void setBgOverlayOpacity(double bgOverlayOpacity) { this.bgOverlayOpacity = bgOverlayOpacity; }
         public int getSelectedWallpaperIndex() { return selectedWallpaperIndex; }
         public void setSelectedWallpaperIndex(int selectedWallpaperIndex) { this.selectedWallpaperIndex = selectedWallpaperIndex; }
+        public List<String> getFavoriteWallpapers() { return favoriteWallpapers; }
+        public void setFavoriteWallpapers(List<String> favoriteWallpapers) { this.favoriteWallpapers = favoriteWallpapers; }
     }
 
     // "daily" | "monthly"
@@ -364,6 +368,7 @@ public class SalaryConfig {
     private boolean offWorkSummaryEnabled = true;
     private int hydrateReminderMin = 60;
     private int paydayDay = 15;
+    private boolean motivationCollapsed = false;
     private List<ExtraTransaction> extraTransactions = new ArrayList<>();
 
     public String getPayMode() { return payMode; }
@@ -436,6 +441,8 @@ public class SalaryConfig {
     public void setHydrateReminderMin(int hydrateReminderMin) { this.hydrateReminderMin = hydrateReminderMin; }
     public int getPaydayDay() { return paydayDay; }
     public void setPaydayDay(int paydayDay) { this.paydayDay = paydayDay; }
+    public boolean isMotivationCollapsed() { return motivationCollapsed; }
+    public void setMotivationCollapsed(boolean motivationCollapsed) { this.motivationCollapsed = motivationCollapsed; }
     public List<ExtraTransaction> getExtraTransactions() { return extraTransactions; }
     public void setExtraTransactions(List<ExtraTransaction> extraTransactions) { this.extraTransactions = extraTransactions; }
 

@@ -59,7 +59,7 @@ body {
   z-index: 1;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 18px 18px 96px;
+  padding: 18px 18px 160px;
   display: grid;
   gap: 20px;
   color: var(--text);
@@ -90,6 +90,21 @@ body {
   justify-content: space-between;
   gap: 14px;
   padding: 12px 18px;
+}
+
+@media (max-width: 1360px) {
+  .navbar {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .nav-left,
+  .nav-right {
+    gap: 10px;
+  }
+  .nav-tab {
+    padding: 6px 11px;
+    font-size: 12.5px;
+  }
 }
 
 .nav-left {
@@ -200,18 +215,25 @@ body {
   border-radius: 999px;
 }
 
-/* 布局编辑提示栏 */
+/* 布局编辑提示栏（固定置顶居中并高于表盘层级，任何屏幕上都可随时点击锁定） */
 .layout-edit-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 58;
+  width: min(96vw, 860px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 18px;
+  gap: 10px 12px;
+  padding: 10px 16px;
   border-color: var(--accent);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
 }
 
-/* 桌面壁纸纯净模式左上角悬浮控制组（平时极淡不抢眼，悬停清晰） */
+/* 桌面壁纸纯净模式左上角悬浮控制组（亮暗壁纸均保持清晰，悬停完全不透明） */
 .desktop-hover-tools {
   position: fixed;
   left: 18px;
@@ -222,7 +244,8 @@ body {
   gap: 6px;
   padding: 6px 10px;
   border-radius: 999px;
-  opacity: 0.42;
+  opacity: 0.86;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
   transition: opacity 0.22s ease;
 }
 
@@ -753,6 +776,8 @@ body {
 }
 
 .wp-thumb {
+  position: relative;
+  overflow: hidden;
   height: 90px;
   border-radius: 10px;
   background-size: cover;
@@ -763,6 +788,34 @@ body {
 
 .wp-thumb.active {
   border-color: var(--accent);
+}
+
+.wp-fav-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.62);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.wp-fav-btn:hover {
+  transform: scale(1.1);
+  background: rgba(15, 23, 42, 0.86);
+}
+
+.wp-fav-btn.is-fav {
+  background: rgba(244, 63, 94, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 /* 日历与单日补签胶囊 */
@@ -844,7 +897,7 @@ body {
 
 .modal-box {
   width: 100%;
-  max-width: 420px;
+  max-width: 490px;
   background: rgba(var(--card-rgb), 0.92);
   border: 1px solid var(--border);
   border-radius: 22px;
@@ -856,7 +909,7 @@ body {
   color: var(--text);
 }
 
-/* 带薪放松计时条（仅点击开启时出现在左上工具区正下方，绝不碰撞表盘或左下导航） */
+/* 带薪放松计时条（桌面模式在左上工具区正下方，标准模式固定左下角彻底避开顶部副标题） */
 .break-floating-pill {
   position: fixed;
   left: 18px;
@@ -869,6 +922,12 @@ body {
   border-radius: 999px;
   font-size: 12px;
   border-color: var(--accent);
+}
+
+.break-floating-pill.is-standard-mode {
+  top: auto;
+  bottom: 18px;
+  left: 18px;
 }
 
 /* 单日6态出勤弹窗按钮网格 */
@@ -890,6 +949,11 @@ body {
   gap: 2px;
   text-align: left;
   transition: all 0.15s ease;
+}
+
+.day-mode-btn strong {
+  white-space: nowrap;
+  font-size: 13px;
 }
 
 .day-mode-btn:hover,

@@ -14,7 +14,7 @@
             :class="{ 'btn-primary': !budget.useLiveIncome }"
             @click="toggleIncomeSource"
           >
-            {{ budget.useLiveIncome ? `当前联动本月预计总收入 (¥${formatFen(liveProjectedIncome)})` : '当前为自定义试算月收入' }}
+            {{ budget.useLiveIncome ? `当前联动本月预计总收入 (${privacyMode ? '¥***' : `¥${formatFen(liveProjectedIncome)}`})` : '当前为自定义试算月收入' }}
           </button>
         </div>
       </div>
@@ -23,7 +23,10 @@
       <div class="form-grid" style="margin-bottom: 16px;">
         <div class="field">
           <label>本月计算收入（元）</label>
-          <div v-if="budget.useLiveIncome" class="input" style="font-weight: 700; color: var(--accent);">
+          <div v-if="privacyMode" class="input" style="font-weight: 700; color: var(--accent);">
+            ¥***.**（防偷看隐私模式已隐藏）
+          </div>
+          <div v-else-if="budget.useLiveIncome" class="input" style="font-weight: 700; color: var(--accent);">
             ¥{{ formatFen(effectiveIncome) }}（自动联动本月预计总收入）
           </div>
           <input
@@ -39,7 +42,9 @@
 
         <div class="field">
           <label>本月计划存钱目标（元）</label>
+          <div v-if="privacyMode" class="input" style="font-weight: 700;">¥***.**</div>
           <input
+            v-else
             type="number"
             step="100"
             min="0"
@@ -97,11 +102,11 @@
         <div class="alloc-legend">
           <span v-for="exp in budget.expenses" :key="exp.id" class="hint">
             <i class="dot" :style="{ background: exp.color || '#38bdf8' }"></i>
-            {{ exp.icon }} {{ exp.name }} ¥{{ exp.amount }}
+            {{ exp.icon }} {{ exp.name }} {{ privacyMode ? '¥***' : `¥${exp.amount}` }}
           </span>
           <span class="hint">
             <i class="dot" style="background: #34d399;"></i>
-            💰 本月可存 ¥{{ formatFen(Math.max(0, projectedSaving)) }}
+            💰 本月可存 {{ privacyMode ? '¥***' : `¥${formatFen(Math.max(0, projectedSaving))}` }}
           </span>
         </div>
       </div>
@@ -110,10 +115,12 @@
       <div class="status-banner" :class="{ achieved: isTargetAchieved }">
         <div>
           <strong v-if="isTargetAchieved">
-            🎉 太棒了！本月预计可存 ¥{{ formatFen(projectedSaving) }}，已达成 ¥{{ formatFen(budget.targetMonthlySaving) }} 存钱计划！
+            <template v-if="privacyMode">🎉 太棒了！本月储蓄目标已顺利达成（防偷看已隐藏金额）！</template>
+            <template v-else>🎉 太棒了！本月预计可存 ¥{{ formatFen(projectedSaving) }}，已达成 ¥{{ formatFen(budget.targetMonthlySaving) }} 存钱计划！</template>
           </strong>
           <strong v-else>
-            💪 本月预计可存 ¥{{ formatFen(projectedSaving) }}，距离目标 ¥{{ formatFen(budget.targetMonthlySaving) }} 还差 ¥{{ formatFen(Math.max(0, budget.targetMonthlySaving - projectedSaving)) }}
+            <template v-if="privacyMode">💪 本月存钱目标进度持续积累中（防偷看已隐藏金额）</template>
+            <template v-else>💪 本月预计可存 ¥{{ formatFen(projectedSaving) }}，距离目标 ¥{{ formatFen(budget.targetMonthlySaving) }} 还差 ¥{{ formatFen(Math.max(0, budget.targetMonthlySaving - projectedSaving)) }}</template>
           </strong>
           <div class="hint" style="margin-top: 2px;">你可以点击右侧按钮，把本月的账单状态正式记入“每月存钱打卡本”</div>
         </div>
@@ -138,8 +145,13 @@
           <div v-for="(exp, idx) in budget.expenses" :key="exp.id" class="expense-row">
             <input type="text" class="input" style="width: 52px; text-align: center;" v-model="exp.icon" @change="$emit('save')" />
             <input type="text" class="input" style="flex: 1;" v-model="exp.name" @change="$emit('save')" placeholder="项目名称" />
-            <input type="number" step="50" min="0" class="input" style="width: 115px;" v-model.number="exp.amount" @change="$emit('save')" />
-            <button class="btn btn-sm btn-danger" @click="removeExpense(idx)">删</button>
+            <div v-if="privacyMode" class="input" style="width: 115px; text-align: center;">¥***</div>
+            <input v-else type="number" step="50" min="0" class="input" style="width: 115px;" v-model.number="exp.amount" @change="$emit('save')" />
+            <template v-if="confirmDeleteKey === 'exp_' + exp.id">
+              <button class="btn btn-sm btn-danger" @click="removeExpense(idx); confirmDeleteKey = ''">确认删</button>
+              <button class="btn btn-sm" @click="confirmDeleteKey = ''">取消</button>
+            </template>
+            <button v-else class="btn btn-sm btn-danger" @click="confirmDeleteKey = 'exp_' + exp.id">删</button>
           </div>
         </div>
       </div>
@@ -149,7 +161,9 @@
         <div class="section-head" style="margin-bottom: 10px;">
           <div>
             <strong style="font-size: 14px;">随手记一笔临时花销 / 外快（{{ currentMonthKey }}）</strong>
-            <span class="hint" style="margin-left: 8px;">临时支出 ¥{{ formatFen(monthExtraExpense) }} · 临时外快 ¥{{ formatFen(monthExtraIncome) }}</span>
+            <span class="hint" style="margin-left: 8px;">
+              临时支出 {{ privacyMode ? '¥***' : `¥${formatFen(monthExtraExpense)}` }} · 临时外快 {{ privacyMode ? '¥***' : `¥${formatFen(monthExtraIncome)}` }}
+            </span>
           </div>
         </div>
 
@@ -197,7 +211,7 @@
           <div>
             <strong style="font-size: 14px;">每月存钱达标打卡账本</strong>
             <span class="tag" style="margin-left: 8px;">已达标 {{ achievedMonthsCount }} / {{ ledgers.length }} 个月</span>
-            <span class="tag" style="margin-left: 6px;">累计已存 ¥{{ formatFen(totalLedgerSaved) }}</span>
+            <span class="tag" style="margin-left: 6px;">累计已存 {{ privacyMode ? '¥***' : `¥${formatFen(totalLedgerSaved)}` }}</span>
           </div>
         </div>
 
@@ -211,9 +225,16 @@
               <span class="tag" :style="{ background: ld.achieved ? 'rgba(52,211,153,0.22)' : 'rgba(244,63,94,0.18)', color: ld.achieved ? '#34d399' : '#fb7185' }">
                 {{ ld.achieved ? '✓ 已做到' : '未达标' }}
               </span>
-              <span class="hint">收入 ¥{{ formatFen(ld.income) }} · 支出 ¥{{ formatFen(ld.totalExpense) }} · 实际存下 <strong style="color: var(--accent);">¥{{ formatFen(ld.actualSaved) }}</strong>（目标 ¥{{ formatFen(ld.targetSaved) }}）</span>
+              <span v-if="privacyMode" class="hint">收入 ¥*** · 支出 ¥*** · 实际存下 <strong style="color: var(--accent);">¥***</strong>（目标 ¥***）</span>
+              <span v-else class="hint">收入 ¥{{ formatFen(ld.income) }} · 支出 ¥{{ formatFen(ld.totalExpense) }} · 实际存下 <strong style="color: var(--accent);">¥{{ formatFen(ld.actualSaved) }}</strong>（目标 ¥{{ formatFen(ld.targetSaved) }}）</span>
             </div>
-            <button class="btn btn-sm btn-danger" @click="removeLedger(idx)">删</button>
+            <div style="display: flex; gap: 6px;">
+              <template v-if="confirmDeleteKey === 'ld_' + ld.monthKey">
+                <button class="btn btn-sm btn-danger" @click="removeLedger(idx); confirmDeleteKey = ''">确认删</button>
+                <button class="btn btn-sm" @click="confirmDeleteKey = ''">取消</button>
+              </template>
+              <button v-else class="btn btn-sm btn-danger" @click="confirmDeleteKey = 'ld_' + ld.monthKey">删</button>
+            </div>
           </div>
         </div>
       </div>
@@ -232,7 +253,7 @@
             class="btn btn-sm"
             @click="openSurplusAllocator"
           >
-            ✨ 一键分配本月结余（¥{{ privacyMode ? '***' : Math.round(projectedSaving) }}）
+            ✨ 一键分配本月结余（{{ privacyMode ? '¥***' : `¥${Math.round(projectedSaving)}` }}）
           </button>
           <button class="btn btn-primary btn-sm" @click="showAddPlan = !showAddPlan">
             {{ showAddPlan ? '收起表单' : '+ 新建攒钱计划' }}
@@ -245,7 +266,9 @@
         <div class="section-head" style="margin-bottom: 10px;">
           <div>
             <strong style="font-size: 14px;">💰 将本月预计结余存进你的心愿计划</strong>
-            <div class="hint">本月可用结余约 ¥{{ Math.max(0, Math.round(projectedSaving)) }}，可平均分摊或微调各计划分配金额</div>
+            <div class="hint">
+              本月可用结余约 {{ privacyMode ? '¥***' : `¥${Math.max(0, Math.round(projectedSaving))}` }}，可平均分摊或微调各计划分配金额
+            </div>
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             <button class="btn btn-sm" @click="autoEvenAllocate">均分给未完成计划</button>
@@ -254,12 +277,12 @@
         </div>
         <div style="display: grid; gap: 8px;">
           <div v-for="plan in pendingPlans" :key="'alloc-' + plan.id" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <span>{{ plan.icon || '🌟' }} <strong>{{ plan.name }}</strong> <span class="hint">（还差 ¥{{ formatFen(Math.max(0, plan.targetAmount - plan.savedAmount)) }}）</span></span>
+            <span>{{ plan.icon || '🌟' }} <strong>{{ plan.name }}</strong> <span class="hint">（还差 {{ privacyMode ? '¥***' : `¥${formatFen(Math.max(0, plan.targetAmount - plan.savedAmount))}` }}）</span></span>
             <input type="number" step="50" min="0" class="input" style="width: 130px;" v-model.number="allocMap[plan.id]" />
           </div>
         </div>
         <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <span class="hint">本次合计存入：<strong style="color: var(--accent);">¥{{ formatFen(totalAllocatedNow) }}</strong></span>
+          <span class="hint">本次合计存入：<strong style="color: var(--accent);">{{ privacyMode ? '¥***' : `¥${formatFen(totalAllocatedNow)}` }}</strong></span>
           <button class="btn btn-primary btn-sm" @click="commitSurplusAllocate">✓ 确认存入这些计划</button>
         </div>
       </div>
@@ -301,6 +324,9 @@
                   <template v-if="plan.savedAmount >= plan.targetAmount">
                     🏆 梦想目标已圆满达成！
                   </template>
+                  <template v-else-if="privacyMode">
+                    目标进度 {{ Math.min(100, (plan.savedAmount / Math.max(1, plan.targetAmount)) * 100).toFixed(1) }}% · 稳步攒钱中
+                  </template>
                   <template v-else-if="projectedSaving > 0">
                     还差 ¥{{ formatFen(plan.targetAmount - plan.savedAmount) }} · 按月存 ¥{{ Math.round(projectedSaving) }} 约需 {{ Math.ceil((plan.targetAmount - plan.savedAmount) / projectedSaving) }} 个月
                   </template>
@@ -310,12 +336,19 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn-sm btn-danger" style="padding: 2px 7px;" @click="deletePlan(idx)">删</button>
+            <div style="display: flex; gap: 4px; flex-shrink: 0;">
+              <template v-if="confirmDeleteKey === 'plan_' + plan.id">
+                <button class="btn btn-sm btn-danger" style="padding: 2px 7px;" @click="deletePlan(idx); confirmDeleteKey = ''">确认删</button>
+                <button class="btn btn-sm" style="padding: 2px 7px;" @click="confirmDeleteKey = ''">取消</button>
+              </template>
+              <button v-else class="btn btn-sm btn-danger" style="padding: 2px 7px;" @click="confirmDeleteKey = 'plan_' + plan.id">删</button>
+            </div>
           </div>
 
           <div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; font-family: monospace;">
-              <span>已攒 <strong style="color: var(--accent);">¥{{ formatFen(plan.savedAmount) }}</strong> / ¥{{ formatFen(plan.targetAmount) }}</span>
+              <span v-if="privacyMode">已攒 <strong style="color: var(--accent);">¥***</strong> / ¥***</span>
+              <span v-else>已攒 <strong style="color: var(--accent);">¥{{ formatFen(plan.savedAmount) }}</strong> / ¥{{ formatFen(plan.targetAmount) }}</span>
               <strong>{{ Math.min(100, (plan.savedAmount / Math.max(1, plan.targetAmount)) * 100).toFixed(1) }}%</strong>
             </div>
             <div class="progress-bar" style="height: 11px;">
@@ -323,17 +356,26 @@
             </div>
           </div>
 
+          <!-- 行内自定义修改金额 -->
+          <div v-if="editingPlanId === plan.id" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <input type="number" min="0" step="50" class="input" style="width: 120px; padding: 4px 8px; font-size: 12px;" v-model.number="editingPlanAmount" @keyup.enter="commitEditPlanAmount(plan)" />
+            <button class="btn btn-primary btn-sm" @click="commitEditPlanAmount(plan)">✓ 确定</button>
+            <button class="btn btn-sm" @click="editingPlanId = null">取消</button>
+          </div>
+
           <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
             <button class="btn btn-sm" @click="depositPlan(plan, 100)">+¥100</button>
             <button class="btn btn-sm" @click="depositPlan(plan, 500)">+¥500</button>
             <button class="btn btn-sm" @click="depositPlan(plan, 1000)">+¥1000</button>
+            <button class="btn btn-sm" :disabled="plan.savedAmount <= 0" @click="depositPlan(plan, -100)" title="手抖点多了可撤回100元">-¥100</button>
+            <button class="btn btn-sm" @click="startEditPlanAmount(plan)" title="直接输入准确的已攒金额">✏️ 改金额</button>
             <button
               v-if="projectedSaving > 0"
               class="btn btn-sm"
               @click="depositPlan(plan, Math.round(projectedSaving))"
               title="按本月预计可存结余模拟存入"
             >
-              +本月可存(¥{{ Math.round(projectedSaving) }})
+              +本月可存({{ privacyMode ? '¥***' : `¥${Math.round(projectedSaving)}` }})
             </button>
             <button
               v-if="plan.savedAmount >= plan.targetAmount"
@@ -398,6 +440,9 @@ const newPlan = ref({ icon: '🏖️', name: '', targetAmount: 5000, savedAmount
 const newTx = ref({ type: 'expense', icon: '☕', note: '', amount: '' })
 const showAllocator = ref(false)
 const allocMap = ref({})
+const confirmDeleteKey = ref('')
+const editingPlanId = ref(null)
+const editingPlanAmount = ref(0)
 const totalAllocatedNow = computed(() =>
   pendingPlans.value.reduce((sum, p) => sum + Math.max(0, Number(allocMap.value[p.id] || 0)), 0)
 )
@@ -518,12 +563,34 @@ function triggerPlanCelebrate(plan) {
 
 function depositPlan(plan, delta) {
   const wasDone = plan.savedAmount >= plan.targetAmount
-  plan.savedAmount = Number(plan.savedAmount || 0) + Number(delta || 0)
+  plan.savedAmount = Math.max(0, Number(plan.savedAmount || 0) + Number(delta || 0))
   const isNowDone = plan.savedAmount >= plan.targetAmount
   if (isNowDone && (!wasDone || !plan.celebrated)) {
     plan.celebrated = true
     triggerPlanCelebrate(plan)
+  } else if (!isNowDone) {
+    plan.celebrated = false
   }
+  emit('save')
+}
+
+function startEditPlanAmount(plan) {
+  editingPlanId.value = plan.id
+  editingPlanAmount.value = Number(plan.savedAmount || 0)
+}
+
+function commitEditPlanAmount(plan) {
+  const nextVal = Math.max(0, Number(editingPlanAmount.value || 0))
+  const wasDone = plan.savedAmount >= plan.targetAmount
+  plan.savedAmount = nextVal
+  const isNowDone = plan.savedAmount >= plan.targetAmount
+  if (isNowDone && (!wasDone || !plan.celebrated)) {
+    plan.celebrated = true
+    triggerPlanCelebrate(plan)
+  } else if (!isNowDone) {
+    plan.celebrated = false
+  }
+  editingPlanId.value = null
   emit('save')
 }
 
