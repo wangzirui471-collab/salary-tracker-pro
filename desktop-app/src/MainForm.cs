@@ -20,6 +20,7 @@ namespace SalaryTrackerDesktop
         private readonly NotifyIcon _trayIcon;
         private readonly ContextMenuStrip _menu;
         private readonly TaskbarWidgetForm _taskbarWidget;
+        private readonly DesktopNavBarForm _desktopNavBar;
         private readonly JavaScriptSerializer _json;
         private readonly Timer _wallpaperGuardTimer;
 
@@ -27,6 +28,7 @@ namespace SalaryTrackerDesktop
         private ToolStripMenuItem _miModeInteractive;
         private ToolStripMenuItem _miModeWallpaper;
         private ToolStripMenuItem _miModeNormal;
+        private ToolStripMenuItem _miDesktopNavBar;
         private ToolStripMenuItem _miTaskbarWidget;
         private ToolStripMenuItem _miDockRight;
         private ToolStripMenuItem _miDockLeft;
@@ -34,6 +36,7 @@ namespace SalaryTrackerDesktop
         private ToolStripMenuItem _miPrivacyMode;
         private ToolStripMenuItem _miEcoMode;
         private ToolStripMenuItem _miAutoStart;
+        private readonly List<ToolStripMenuItem> _monitorItems = new List<ToolStripMenuItem>();
 
         private bool _isTemporarilyRaised;
         private bool _exitingExplicitly;
@@ -58,6 +61,9 @@ namespace SalaryTrackerDesktop
             _taskbarWidget = new TaskbarWidgetForm(_menu, _settings.TaskbarDockMode, _settings.TaskbarCustomX, _settings.ShowTaskbarWidget);
             _taskbarWidget.ToggleMainRequested += OnToggleFrontRequested;
             _taskbarWidget.CustomPositionCommitted += OnTaskbarCustomXCommitted;
+
+            _desktopNavBar = new DesktopNavBarForm(_menu, _settings.TargetMonitorIndex, _settings.ShowDesktopNavBar && _settings.WindowMode == AppSettings.ModeWallpaperLayer);
+            _desktopNavBar.ActionRequested += OnDesktopNavBarAction;
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = AppIconHelper.CreateManagedAppIcon(32);
@@ -115,6 +121,8 @@ namespace SalaryTrackerDesktop
             _miEcoMode = new ToolStripMenuItem("🔋 省电降帧模式", null, delegate { CallWebAction("toggleEcoMode", null, false); });
             menu.Items.Add(_miEcoMode);
 
+            _miDesktopNavBar = new ToolStripMenuItem("🧭 显示桌面顶部可点击操作条", null, OnToggleDesktopNavBar);
+            menu.Items.Add(_miDesktopNavBar);
             _miTaskbarWidget = new ToolStripMenuItem("📊 显示底部任务栏实时小条", null, OnToggleTaskbarWidget);
             menu.Items.Add(_miTaskbarWidget);
 
@@ -127,6 +135,24 @@ namespace SalaryTrackerDesktop
             dockRoot.DropDownItems.Add(_miDockCenterLeft);
             menu.Items.Add(dockRoot);
 
+            Screen[] screens = Screen.AllScreens;
+            if (screens != null && screens.Length > 1)
+            {
+                ToolStripMenuItem monRoot = new ToolStripMenuItem("🖥️ 投放显示器");
+                for (int i = 0; i < screens.Length; i++)
+                {
+                    int monIdx = i;
+                    string label = string.Format("显示器 {0} ({1}×{2}){3}",
+                        i + 1, screens[i].Bounds.Width, screens[i].Bounds.Height, screens[i].Primary ? " [主屏]" : "");
+                    ToolStripMenuItem miMon = new ToolStripMenuItem(label, null, delegate { SwitchTargetMonitor(monIdx); });
+                    miMon.Tag = monIdx;
+                    _monitorItems.Add(miMon);
+                    monRoot.DropDownItems.Add(miMon);
+                }
+                menu.Items.Add(monRoot);
+            }
+
+            menu.Items.Add(new ToolStripMenuItem("📂 打开本地数据文件夹", null, delegate { OpenUserDataFolder(); }));
             _miAutoStart = new ToolStripMenuItem("🚀 开机自动启动", null, OnToggleAutoStart);
             menu.Items.Add(_miAutoStart);
             menu.Items.Add(new ToolStripSeparator());
@@ -142,6 +168,8 @@ namespace SalaryTrackerDesktop
             ApplyConfiguredWindowMode();
             _taskbarWidget.Show();
             _taskbarWidget.SetEnabledVisible(_settings.ShowTaskbarWidget);
+            _desktopNavBar.Show();
+            UpdateDesktopNavBarVisibility();
             InitializeWebViewAndBackendAsync();
         }
 
@@ -181,6 +209,13 @@ namespace SalaryTrackerDesktop
             if (_webReady)
             {
                 SyncClientStateToWeb();
+                if (!string.IsNullOrEmpty(_startUrl) && _startUrl.IndexOf("github.io", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (File.Exists(AppSettings.GetUserConfigJsonPath()))
+                    {
+                        PushLocalConfigFileToWeb();
+                    }
+                }
             }
         }
 
@@ -222,6 +257,7 @@ namespace SalaryTrackerDesktop
                     }
 
                     _taskbarWidget.UpdateTelemetry(snap);
+                    _desktopNavBar.UpdateThemeAndPrivacy(snap.PrivacyMode, snap.AccentColor, snap.SecondaryColor);
 
                     string trayText = snap.PrivacyMode
                         ? string.Format("实时工资看板（隐私模式）\n{0} {1}", snap.StatusText, snap.CountdownDigits)
@@ -255,6 +291,18 @@ namespace SalaryTrackerDesktop
             {
                 SwitchWindowMode(AppSettings.ModeWallpaperLayer);
             }
+            else if (action == "openDataFolder")
+            {
+                OpenUserDataFolder();
+            }
+            else if (action == "saveLocalConfigFile" && value != null)
+            {
+                SaveLocalConfigJson(value);
+            }
+            else if (action == "loadLocalConfigFile")
+            {
+                PushLocalConfigFileToWeb();
+            }
             else if (action == "toggleTaskbarWidget")
             {
                 bool on = value != null ? Convert.ToBoolean(value) : !_settings.ShowTaskbarWidget;
@@ -282,7 +330,9 @@ namespace SalaryTrackerDesktop
                 payload["windowMode"] = _settings.WindowMode;
                 payload["isRaised"] = _isTemporarilyRaised;
                 payload["showTaskbarWidget"] = _settings.ShowTaskbarWidget;
+                payload["showDesktopNavBar"] = _settings.ShowDesktopNavBar;
                 payload["autoStart"] = AppSettings.IsAutoStartEnabled();
+                payload["localDataPath"] = AppSettings.GetUserConfigJsonPath();
                 string jsonStr = _json.Serialize(payload);
                 string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('syncClientState', {0});", jsonStr);
                 _webView.CoreWebView2.ExecuteScriptAsync(script);
@@ -292,13 +342,93 @@ namespace SalaryTrackerDesktop
             }
         }
 
+        private void OpenUserDataFolder()
+        {
+            try
+            {
+                string dir = AppSettings.GetUserDocumentsDataDir();
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                System.Diagnostics.Process.Start("explorer.exe", dir);
+            }
+            catch
+            {
+            }
+        }
+
+        private void SaveLocalConfigJson(object configObj)
+        {
+            try
+            {
+                string dir = AppSettings.GetUserDocumentsDataDir();
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string jsonStr = _json.Serialize(configObj);
+                File.WriteAllText(AppSettings.GetUserConfigJsonPath(), jsonStr, System.Text.Encoding.UTF8);
+                string nowStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                if (_webReady && _webView != null && _webView.CoreWebView2 != null)
+                {
+                    string sc = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('localFileSaved', {0});", _json.Serialize(nowStr));
+                    _webView.CoreWebView2.ExecuteScriptAsync(sc);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void PushLocalConfigFileToWeb()
+        {
+            try
+            {
+                string path = AppSettings.GetUserConfigJsonPath();
+                if (!File.Exists(path) || !_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+                string raw = File.ReadAllText(path, System.Text.Encoding.UTF8);
+                if (string.IsNullOrEmpty(raw)) return;
+                string script = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('applyLocalConfigFile', {0});", raw);
+                _webView.CoreWebView2.ExecuteScriptAsync(script);
+            }
+            catch
+            {
+            }
+        }
+
+        private void OnDesktopNavBarAction(string cmd, string arg)
+        {
+            if (cmd == "open_page")
+            {
+                NavigateWebPage(arg);
+            }
+            else if (cmd == "edit_layout")
+            {
+                CallWebAction("toggleLayoutEdit", null, true);
+            }
+            else if (cmd == "next_wallpaper")
+            {
+                CallWebAction("nextWallpaper", null, false);
+            }
+            else if (cmd == "toggle_privacy")
+            {
+                CallWebAction("togglePrivacy", null, false);
+            }
+        }
+
+        private void UpdateDesktopNavBarVisibility()
+        {
+            if (_desktopNavBar == null || _desktopNavBar.IsDisposed) return;
+            bool visible = _settings.ShowDesktopNavBar &&
+                           !_isTemporarilyRaised &&
+                           (_settings.WindowMode == AppSettings.ModeWallpaperLayer || _settings.WindowMode == AppSettings.ModeDesktopInteractive);
+            _desktopNavBar.SetVisibilityState(visible);
+        }
+
         private void CallWebAction(string action, string arg, bool bringFrontIfNeeded)
         {
             if (bringFrontIfNeeded && _settings.WindowMode != AppSettings.ModeNormalWindow && !_isTemporarilyRaised)
             {
                 _isTemporarilyRaised = true;
-                DesktopEmbedder.BringTemporarilyToFront(this);
+                DesktopEmbedder.BringTemporarilyToFront(this, _settings.TargetMonitorIndex);
+                UpdateDesktopNavBarVisibility();
                 RefreshMenuChecks();
+                SyncClientStateToWeb();
             }
             if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
             try
@@ -338,6 +468,7 @@ namespace SalaryTrackerDesktop
             _settings.Save();
             _isTemporarilyRaised = false;
             ApplyConfiguredWindowMode();
+            UpdateDesktopNavBarVisibility();
             RefreshMenuChecks();
             SyncClientStateToWeb();
         }
@@ -346,12 +477,12 @@ namespace SalaryTrackerDesktop
         {
             if (_settings.WindowMode == AppSettings.ModeWallpaperLayer)
             {
-                bool ok = DesktopEmbedder.ApplyWallpaperLayerMode(this);
+                bool ok = DesktopEmbedder.ApplyWallpaperLayerMode(this, _settings.TargetMonitorIndex);
                 if (!ok)
                 {
                     _settings.WindowMode = AppSettings.ModeDesktopInteractive;
                     _settings.Save();
-                    DesktopEmbedder.ApplyInteractiveDesktopMode(this);
+                    DesktopEmbedder.ApplyInteractiveDesktopMode(this, _settings.TargetMonitorIndex);
                 }
                 else if (!_balloonShown)
                 {
@@ -360,7 +491,7 @@ namespace SalaryTrackerDesktop
                     {
                         _trayIcon.ShowBalloonTip(3500,
                             "实时工资看板已嵌入壁纸层",
-                            "桌面上的软件图标都正常浮在上方可直接双击；想操作导航条或换壁纸，点一下底部任务栏金额小条或按 Alt+Shift+W 即可浮上来！",
+                            "桌面顶边正中已放置可点击导航条，桌面软件图标都在上方正常双击！点操作条或按 Alt+Shift+W 即可浮起编辑，按 Esc 贴回。",
                             ToolTipIcon.Info);
                     }
                     catch
@@ -374,7 +505,7 @@ namespace SalaryTrackerDesktop
             }
             else
             {
-                DesktopEmbedder.ApplyInteractiveDesktopMode(this);
+                DesktopEmbedder.ApplyInteractiveDesktopMode(this, _settings.TargetMonitorIndex);
             }
         }
 
@@ -383,7 +514,7 @@ namespace SalaryTrackerDesktop
             if (_exitingExplicitly || !IsHandleCreated) return;
             if (!_isTemporarilyRaised && _settings.WindowMode == AppSettings.ModeWallpaperLayer && !DesktopEmbedder.IsAttachedToDesktop(this))
             {
-                DesktopEmbedder.ApplyWallpaperLayerMode(this);
+                DesktopEmbedder.ApplyWallpaperLayerMode(this, _settings.TargetMonitorIndex);
             }
 
             bool shouldPause = !_isTemporarilyRaised &&
@@ -462,10 +593,39 @@ namespace SalaryTrackerDesktop
             else
             {
                 _isTemporarilyRaised = true;
-                DesktopEmbedder.BringTemporarilyToFront(this);
+                DesktopEmbedder.BringTemporarilyToFront(this, _settings.TargetMonitorIndex);
             }
+            UpdateDesktopNavBarVisibility();
             RefreshMenuChecks();
             SyncClientStateToWeb();
+        }
+
+        private void OnToggleDesktopNavBar(object sender, EventArgs e)
+        {
+            _settings.ShowDesktopNavBar = !_settings.ShowDesktopNavBar;
+            _settings.Save();
+            UpdateDesktopNavBarVisibility();
+            RefreshMenuChecks();
+            SyncClientStateToWeb();
+        }
+
+        private void SwitchTargetMonitor(int monitorIndex)
+        {
+            _settings.TargetMonitorIndex = monitorIndex;
+            _settings.Save();
+            _desktopNavBar.SetMonitorIndex(monitorIndex);
+            if (_settings.WindowMode != AppSettings.ModeNormalWindow)
+            {
+                if (_isTemporarilyRaised)
+                {
+                    DesktopEmbedder.BringTemporarilyToFront(this, monitorIndex);
+                }
+                else
+                {
+                    ApplyConfiguredWindowMode();
+                }
+            }
+            RefreshMenuChecks();
         }
 
         private void OnToggleTaskbarWidget(object sender, EventArgs e)
@@ -510,6 +670,7 @@ namespace SalaryTrackerDesktop
             _miModeInteractive.Checked = _settings.WindowMode == AppSettings.ModeDesktopInteractive;
             _miModeWallpaper.Checked = _settings.WindowMode == AppSettings.ModeWallpaperLayer;
             _miModeNormal.Checked = _settings.WindowMode == AppSettings.ModeNormalWindow;
+            _miDesktopNavBar.Checked = _settings.ShowDesktopNavBar;
             _miTaskbarWidget.Checked = _settings.ShowTaskbarWidget;
             _miDockRight.Checked = _settings.TaskbarDockMode == "right";
             _miDockLeft.Checked = _settings.TaskbarDockMode == "left";
@@ -517,6 +678,11 @@ namespace SalaryTrackerDesktop
             _miPrivacyMode.Checked = _lastPrivacyMode;
             _miEcoMode.Checked = _lastEcoMode;
             _miAutoStart.Checked = AppSettings.IsAutoStartEnabled();
+            for (int i = 0; i < _monitorItems.Count; i++)
+            {
+                int mIdx = Convert.ToInt32(_monitorItems[i].Tag);
+                _monitorItems[i].Checked = (mIdx == _settings.TargetMonitorIndex);
+            }
 
             if (_settings.WindowMode == AppSettings.ModeNormalWindow)
             {
@@ -609,6 +775,11 @@ namespace SalaryTrackerDesktop
             }
             try
             {
+                if (_desktopNavBar != null && !_desktopNavBar.IsDisposed)
+                {
+                    _desktopNavBar.Close();
+                    _desktopNavBar.Dispose();
+                }
                 if (_taskbarWidget != null && !_taskbarWidget.IsDisposed)
                 {
                     _taskbarWidget.Close();

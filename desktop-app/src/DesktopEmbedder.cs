@@ -207,12 +207,37 @@ namespace SalaryTrackerDesktop
             }
         }
 
+        public static Screen GetTargetScreen(int monitorIndex)
+        {
+            try
+            {
+                Screen[] screens = Screen.AllScreens;
+                if (screens != null && screens.Length > 0)
+                {
+                    if (monitorIndex >= 0 && monitorIndex < screens.Length)
+                    {
+                        return screens[monitorIndex];
+                    }
+                    return Screen.PrimaryScreen;
+                }
+            }
+            catch
+            {
+            }
+            return Screen.PrimaryScreen;
+        }
+
         public static void ApplyInteractiveDesktopMode(Form form)
+        {
+            ApplyInteractiveDesktopMode(form, 0);
+        }
+
+        public static void ApplyInteractiveDesktopMode(Form form, int monitorIndex)
         {
             if (form == null) return;
             DetachFromDesktop(form);
 
-            Rectangle work = Screen.PrimaryScreen.WorkingArea;
+            Rectangle work = GetTargetScreen(monitorIndex).WorkingArea;
             form.FormBorderStyle = FormBorderStyle.None;
             form.ShowInTaskbar = false;
             form.TopMost = false;
@@ -229,6 +254,11 @@ namespace SalaryTrackerDesktop
 
         public static bool ApplyWallpaperLayerMode(Form form)
         {
+            return ApplyWallpaperLayerMode(form, 0);
+        }
+
+        public static bool ApplyWallpaperLayerMode(Form form, int monitorIndex)
+        {
             if (form == null || !form.IsHandleCreated) return false;
             try
             {
@@ -242,7 +272,7 @@ namespace SalaryTrackerDesktop
                 SendMessageTimeout(progman, 0x052C, new UIntPtr(0x0D), new IntPtr(1), 0x0000, 1000, out result);
                 SendMessageTimeout(progman, 0x052C, UIntPtr.Zero, IntPtr.Zero, 0x0000, 1000, out result);
 
-                Rectangle work = Screen.PrimaryScreen.WorkingArea;
+                Rectangle work = GetTargetScreen(monitorIndex).WorkingArea;
                 form.FormBorderStyle = FormBorderStyle.None;
                 form.ShowInTaskbar = false;
                 form.TopMost = false;
@@ -343,9 +373,14 @@ namespace SalaryTrackerDesktop
 
         public static void BringTemporarilyToFront(Form form)
         {
+            BringTemporarilyToFront(form, 0);
+        }
+
+        public static void BringTemporarilyToFront(Form form, int monitorIndex)
+        {
             if (form == null || !form.IsHandleCreated) return;
             DetachFromDesktop(form);
-            Rectangle work = Screen.PrimaryScreen.WorkingArea;
+            Rectangle work = GetTargetScreen(monitorIndex).WorkingArea;
             form.FormBorderStyle = FormBorderStyle.None;
             form.WindowState = FormWindowState.Normal;
             form.Bounds = work;

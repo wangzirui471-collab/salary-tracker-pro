@@ -51,6 +51,11 @@ public class SalaryController {
         return salaryService.resetDefault();
     }
 
+    @PostMapping("/reload")
+    public Map<String, Object> reloadFromDisk() {
+        return salaryService.reloadFromDisk();
+    }
+
     @GetMapping("/skins")
     public List<SkinService.SkinInfo> getSkins() {
         return skinService.getAllSkins();

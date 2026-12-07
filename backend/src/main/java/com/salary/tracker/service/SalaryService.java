@@ -9,9 +9,13 @@ import com.salary.tracker.model.SalaryConfig.TimeSlot;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -20,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class SalaryService {
@@ -30,7 +35,9 @@ public class SalaryService {
     private final ObjectMapper objectMapper = new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    private final File storageFile = new File("data/salary-config.json");
+    private final File storageFile = resolveStorageFile();
+    private final File legacyStorageFile = new File("data/salary-config.json");
+    private String lastSavedAt = "";
 
     private static final Set<String> CN_2026_HOLIDAYS = new HashSet<>(Arrays.asList(
             "2026-01-01", "2026-01-02", "2026-01-03",
@@ -48,18 +55,91 @@ public class SalaryService {
 
     private SalaryConfig config;
 
+    private static File resolveStorageFile() {
+        String envDir = System.getenv("SALARY_DATA_DIR");
+        if (envDir != null && !envDir.isBlank()) {
+            return new File(envDir.trim(), "salary-config.json");
+        }
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            String regDocs = queryWindowsMyDocuments();
+            if (regDocs != null && !regDocs.isBlank()) {
+                File docsDir = new File(regDocs.trim());
+                if (docsDir.isDirectory()) {
+                    return new File(new File(docsDir, "实时工资看板数据"), "salary-config.json");
+                }
+            }
+        }
+        return new File(new File(new File(System.getProperty("user.home"), "Documents"), "实时工资看板数据"), "salary-config.json");
+    }
+
+    private static String queryWindowsMyDocuments() {
+        try {
+            Process p = new ProcessBuilder("reg", "query",
+                    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders",
+                    "/v", "Personal").redirectErrorStream(true).start();
+            List<String> lines = new ArrayList<>();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), Charset.defaultCharset()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    lines.add(line);
+                }
+            }
+            p.waitFor(2, TimeUnit.SECONDS);
+            for (String line : lines) {
+                int idx = line.indexOf("REG_EXPAND_SZ");
+                int len = "REG_EXPAND_SZ".length();
+                if (idx < 0) {
+                    idx = line.indexOf("REG_SZ");
+                    len = "REG_SZ".length();
+                }
+                if (idx >= 0) {
+                    String raw = line.substring(idx + len).trim();
+                    String userHome = System.getProperty("user.home", "");
+                    raw = raw.replace("%USERPROFILE%", userHome).replace("%userprofile%", userHome);
+                    return raw;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     @PostConstruct
     public synchronized void init() {
         if (storageFile.exists()) {
             try {
                 config = objectMapper.readValue(storageFile, SalaryConfig.class);
                 ensureDefaults(config);
+                lastSavedAt = ZonedDateTime.ofInstant(Instant.ofEpochMilli(storageFile.lastModified()), BEIJING_ZONE).format(TIME_FMT);
+                return;
+            } catch (IOException ignored) {
+            }
+        }
+        if (legacyStorageFile.exists()) {
+            try {
+                config = objectMapper.readValue(legacyStorageFile, SalaryConfig.class);
+                ensureDefaults(config);
+                save();
                 return;
             } catch (IOException ignored) {
             }
         }
         config = createDefaultConfig();
         save();
+    }
+
+    public synchronized Map<String, Object> reloadFromDisk() {
+        if (storageFile.exists()) {
+            try {
+                config = objectMapper.readValue(storageFile, SalaryConfig.class);
+                ensureDefaults(config);
+                lastSavedAt = ZonedDateTime.ofInstant(Instant.ofEpochMilli(storageFile.lastModified()), BEIJING_ZONE).format(TIME_FMT);
+            } catch (IOException e) {
+                throw new RuntimeException("从本地文件读取失败: " + e.getMessage(), e);
+            }
+        }
+        return getStatePayload();
     }
 
     public synchronized SalaryConfig getConfig() {
@@ -180,6 +260,8 @@ public class SalaryService {
         payload.put("todayIsWorkDay", todayIsWorkDay);
         payload.put("checkedInToday", checkedInToday);
         payload.put("todayCheckInRecord", todayCheckIn);
+        payload.put("storagePath", storageFile.getAbsolutePath());
+        payload.put("lastSavedAt", lastSavedAt);
         return payload;
     }
 
@@ -279,6 +361,7 @@ public class SalaryService {
         c.setHolidayAutoEnabled(true);
         c.setOffWorkSummaryEnabled(true);
         c.setHydrateReminderMin(60);
+        c.setPaydayDay(15);
         c.setExtraTransactions(new ArrayList<>());
 
         // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
@@ -315,6 +398,8 @@ public class SalaryService {
         if (cfg.getCustomWallpaperUrls() == null) cfg.setCustomWallpaperUrls(new ArrayList<>());
         if (cfg.getExtraTransactions() == null) cfg.setExtraTransactions(new ArrayList<>());
         if (cfg.getHydrateReminderMin() < 0) cfg.setHydrateReminderMin(60);
+        if (cfg.getPaydayDay() < 1 || cfg.getPaydayDay() > 31) cfg.setPaydayDay(15);
+        if (cfg.getSkinConfig().getSelectedWallpaperIndex() < 0) cfg.getSkinConfig().setSelectedWallpaperIndex(0);
         if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
         if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
         if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));
@@ -349,6 +434,7 @@ public class SalaryService {
                 storageFile.getParentFile().mkdirs();
             }
             objectMapper.writeValue(storageFile, config);
+            lastSavedAt = ZonedDateTime.now(BEIJING_ZONE).format(TIME_FMT);
         } catch (IOException e) {
             throw new RuntimeException("保存配置失败: " + e.getMessage(), e);
         }

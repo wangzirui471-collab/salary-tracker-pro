@@ -866,6 +866,41 @@ body {
   border: 1px solid var(--border);
 }
 
+/* 桌面端浮起编辑时顶部超清晰引导回贴横幅 */
+.winapp-raised-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(var(--card-rgb), 0.88), rgba(var(--card-rgb), 0.72));
+}
+
+.save-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.2);
+  color: #34d399;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.local-path-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+  margin-bottom: 12px;
+}
+
 @media (max-width: 980px) {
   .today-stage {
     grid-template-columns: 1fr;

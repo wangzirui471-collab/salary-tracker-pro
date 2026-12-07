@@ -20,6 +20,8 @@ namespace SalaryTrackerDesktop
         public bool ShowTaskbarWidget { get; set; }
         public int TaskbarCustomX { get; set; }
         public string TaskbarDockMode { get; set; }
+        public bool ShowDesktopNavBar { get; set; }
+        public int TargetMonitorIndex { get; set; }
         public bool PreferLocalBackend { get; set; }
 
         public AppSettings()
@@ -29,6 +31,8 @@ namespace SalaryTrackerDesktop
             ShowTaskbarWidget = true;
             TaskbarCustomX = -1;
             TaskbarDockMode = "right";
+            ShowDesktopNavBar = true;
+            TargetMonitorIndex = 0;
             PreferLocalBackend = true;
         }
 
@@ -37,7 +41,24 @@ namespace SalaryTrackerDesktop
             AppSettings s = new AppSettings();
             s.WindowMode = ModeWallpaperLayer;
             s.SettingsVersion = CurrentSettingsVersion;
+            s.ShowDesktopNavBar = true;
+            s.TargetMonitorIndex = 0;
             return s;
+        }
+
+        public static string GetUserDocumentsDataDir()
+        {
+            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrEmpty(docs))
+            {
+                docs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
+            }
+            return Path.Combine(docs, "实时工资看板数据");
+        }
+
+        public static string GetUserConfigJsonPath()
+        {
+            return Path.Combine(GetUserDocumentsDataDir(), "salary-config.json");
         }
 
         public static string GetDataDirectory()
@@ -85,6 +106,7 @@ namespace SalaryTrackerDesktop
                 if (loaded.SettingsVersion < CurrentSettingsVersion)
                 {
                     loaded.WindowMode = ModeWallpaperLayer;
+                    loaded.ShowDesktopNavBar = true;
                     loaded.SettingsVersion = CurrentSettingsVersion;
                     loaded.Save();
                 }

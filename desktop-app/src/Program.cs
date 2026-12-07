@@ -84,8 +84,9 @@ namespace SalaryTrackerDesktop
                 log("=== 实时工资看板桌面端自检开始 ===");
 
                 AppSettings cfg = AppSettings.Load();
-                log(string.Format("[PASS] 配置加载成功: 版本=v{0}, 默认模式={1}, 底部小条={2}, 停靠={3}",
-                    cfg.SettingsVersion, cfg.WindowMode, cfg.ShowTaskbarWidget, cfg.TaskbarDockMode));
+                log(string.Format("[PASS] 配置加载成功: 版本=v{0}, 默认模式={1}, 顶部操作条={2}, 底部小条={3}, 停靠={4}",
+                    cfg.SettingsVersion, cfg.WindowMode, cfg.ShowDesktopNavBar, cfg.ShowTaskbarWidget, cfg.TaskbarDockMode));
+                log(string.Format("[PASS] 统一本地数据路径: {0}", AppSettings.GetUserConfigJsonPath()));
 
                 bool autoStart = AppSettings.IsAutoStartEnabled();
                 log(string.Format("[PASS] 开机自启注册表只读检测: {0}", autoStart ? "已启用" : "未启用(默认)"));
@@ -107,11 +108,13 @@ namespace SalaryTrackerDesktop
                 Rectangle nr;
                 DesktopEmbedder.GetTaskbarGeometry(out tb, out nr);
                 bool occ = DesktopEmbedder.IsDesktopOccluded(IntPtr.Zero, IntPtr.Zero);
-                log(string.Format("[PASS] 桌面与任务栏探测完成: 任务栏={0}, 深浅色={1}, 遮挡={2}",
-                    tb, DesktopEmbedder.IsSystemLightTaskbar() ? "浅色" : "深色", occ));
+                Screen[] allScreens = Screen.AllScreens;
+                log(string.Format("[PASS] 桌面与多屏探测完成: 显示器数={0}, 任务栏={1}, 深浅色={2}, 遮挡={3}",
+                    allScreens != null ? allScreens.Length : 1, tb, DesktopEmbedder.IsSystemLightTaskbar() ? "浅色" : "深色", occ));
 
                 using (ContextMenuStrip m = new ContextMenuStrip())
                 using (TaskbarWidgetForm widget = new TaskbarWidgetForm(m, cfg.TaskbarDockMode, cfg.TaskbarCustomX, false))
+                using (DesktopNavBarForm navBar = new DesktopNavBarForm(m, cfg.TargetMonitorIndex, false))
                 {
                     TelemetrySnapshot snap = new TelemetrySnapshot();
                     snap.TodayEarned = 73.52;
@@ -122,7 +125,8 @@ namespace SalaryTrackerDesktop
                     snap.ProgressPct = 31.5;
                     snap.PrivacyMode = true;
                     widget.UpdateTelemetry(snap);
-                    log("[PASS] 底部任务栏悬浮小条组件与隐私模式刷新正常");
+                    navBar.UpdateThemeAndPrivacy(true, "#38bdf8", "#6366f1");
+                    log("[PASS] 底部任务栏小条与桌面顶部可点击操作条初始化通过");
                 }
 
                 string wv2Runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();

@@ -120,9 +120,10 @@
     </div>
   </div>
 
-  <!-- 桌面壁纸纯净模式（保留半透明精致页面导航条、双表盘、激励与右上角极简天气时钟胶囊） -->
+  <!-- 桌面壁纸纯净模式（纯壁纸底层时隐藏鼠标点不到的重复虚拟按钮，由原生可点击顶部操作条接管） -->
   <template v-if="desktopMode && loaded && !pureWallpaperMode">
     <div
+      v-if="!isEmbeddedWallpaperView"
       class="glass-card desktop-hover-tools"
       :class="{ 'is-editing': layoutEditMode }"
       :style="themeCssVars"
@@ -162,6 +163,7 @@
     </div>
 
     <nav
+      v-if="!isEmbeddedWallpaperView"
       class="glass-card desktop-floating-nav"
       :class="{ collapsed: desktopNavCollapsed }"
       :style="themeCssVars"
@@ -201,6 +203,24 @@
   </template>
 
   <div class="app-shell" :class="{ 'is-desktop-mode': desktopMode }" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
+    <!-- 桌面端临时浮起操作时，顶部提供超清晰回贴按钮与自动保存反馈 -->
+    <div
+      v-if="isWinAppMode && (winAppStatus.isRaised || winAppStatus.windowMode !== 'wallpaper_layer')"
+      class="glass-card winapp-raised-banner"
+    >
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <strong>✨ 正在操作看板与调整设置</strong>
+        <span class="hint">修改后自动写入本机文件</span>
+        <span v-if="saveBadgeVisible" class="save-badge-pill">✓ 已自动保存到本地</span>
+        <span v-else-if="lastSavedTimeStr" class="hint">上次保存：{{ lastSavedTimeStr }}</span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-primary btn-sm" @click="sendWinAppCommand('returnToWallpaper', true)">
+          📌 完成并贴回桌面壁纸（按 Esc）
+        </button>
+      </div>
+    </div>
+
     <!-- 顶部极简导航栏（桌面纯净模式下隐藏） -->
     <header v-if="!desktopMode" class="glass-card navbar">
       <div class="nav-left">
@@ -358,7 +378,12 @@
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">{{ bj.year }}年{{ bj.month }}月 收入总览</div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div class="section-title">{{ bj.year }}年{{ bj.month }}月 收入总览</div>
+              <span class="tag" :style="paydayCountdown.isToday ? 'background: linear-gradient(135deg, var(--accent), var(--secondary)); color: #fff;' : ''">
+                💰 {{ paydayCountdown.text }}
+              </span>
+            </div>
             <div class="hint">本月前几日已自动补签 +20元/天，可在下方日历随时单日开关补签或请假</div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -711,7 +736,13 @@
     <main v-if="activePage === 'settings'" style="display: grid; gap: 18px;">
       <section class="glass-card">
         <div class="section-head">
-          <div class="section-title">薪资模式与补贴设置</div>
+          <div>
+            <div class="section-title">薪资模式与补贴设置</div>
+            <div class="hint">
+              修改数值后会自动保存到本地
+              <span v-if="saveBadgeVisible" class="save-badge-pill" style="margin-left: 6px;">✓ 已保存</span>
+            </div>
+          </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn btn-sm" :class="{ 'btn-primary': config.payMode === 'daily' }" @click="switchPayMode('daily')">按日薪计算</button>
             <button class="btn btn-sm" :class="{ 'btn-primary': config.payMode === 'monthly' }" @click="switchPayMode('monthly')">按月薪计算</button>
@@ -722,7 +753,7 @@
         <div v-if="config.payMode === 'daily'" class="form-grid" style="margin-bottom: 16px;">
           <div class="field">
             <label>基础日薪（元/天）</label>
-            <input type="number" step="0.01" min="0" class="input" v-model.number="config.dailyWage" @change="saveConfig" />
+            <input type="number" step="0.01" min="0" class="input" v-model.number="config.dailyWage" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>日薪计算规则</label>
@@ -736,7 +767,7 @@
         <div v-else class="form-grid" style="margin-bottom: 16px;">
           <div class="field">
             <label>月薪金额（元/月）</label>
-            <input type="number" step="100" min="0" class="input" v-model.number="config.monthlySalary" @change="saveConfig" />
+            <input type="number" step="100" min="0" class="input" v-model.number="config.monthlySalary" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>月薪折算日薪算法</label>
@@ -748,7 +779,7 @@
           </div>
           <div class="field" v-if="config.monthlyCalcRule === 'custom_days'">
             <label>自定义每月计薪天数</label>
-            <input type="number" step="0.25" min="1" class="input" v-model.number="config.customMonthDays" @change="saveConfig" />
+            <input type="number" step="0.25" min="1" class="input" v-model.number="config.customMonthDays" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>折算等效基础日薪</label>
@@ -756,7 +787,7 @@
           </div>
         </div>
 
-        <div class="section-title" style="font-size: 14px; margin: 14px 0 10px;">餐补、实习补贴与签到奖励</div>
+        <div class="section-title" style="font-size: 14px; margin: 14px 0 10px;">餐补、实习补贴、签到奖金与发薪日</div>
         <div class="form-grid">
           <div class="field">
             <label>餐补发放方式</label>
@@ -767,7 +798,7 @@
           </div>
           <div class="field">
             <label>餐补金额（元/{{ config.mealAllowanceMode === 'daily' ? '工作日' : '月' }}）</label>
-            <input type="number" step="1" min="0" class="input" v-model.number="config.mealAllowanceAmount" @change="saveConfig" />
+            <input type="number" step="1" min="0" class="input" v-model.number="config.mealAllowanceAmount" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>实习补贴发放方式</label>
@@ -778,15 +809,23 @@
           </div>
           <div class="field">
             <label>实习补贴金额（元/{{ config.internSubsidyMode === 'daily' ? '工作日' : '月' }}）</label>
-            <input type="number" step="1" min="0" class="input" v-model.number="config.internSubsidyAmount" @change="saveConfig" />
+            <input type="number" step="1" min="0" class="input" v-model.number="config.internSubsidyAmount" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>工作日签到奖金（元/天）</label>
-            <input type="number" step="1" min="0" class="input" v-model.number="config.checkInBonus" @change="saveConfig" />
+            <input type="number" step="1" min="0" class="input" v-model.number="config.checkInBonus" @input="scheduleAutoSave" @change="saveConfig" />
           </div>
           <div class="field">
             <label>其他补贴 / 扣款调整（元）</label>
-            <input type="number" step="0.01" class="input" v-model.number="config.monthAdjustment" @change="saveConfig" />
+            <input type="number" step="0.01" class="input" v-model.number="config.monthAdjustment" @input="scheduleAutoSave" @change="saveConfig" />
+          </div>
+          <div class="field">
+            <label>每月发薪日（1~31 日）</label>
+            <input type="number" step="1" min="1" max="31" class="input" v-model.number="config.paydayDay" @input="scheduleAutoSave" @change="saveConfig" />
+          </div>
+          <div class="field">
+            <label>发薪日倒计时预览</label>
+            <div class="input" style="font-weight: 700; color: var(--accent);">{{ paydayCountdown.text }}</div>
           </div>
         </div>
       </section>
@@ -917,18 +956,27 @@
         </div>
       </section>
 
-      <!-- 数据备份与恢复 -->
+      <!-- 本地文件保存、读取与备份恢复 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">📦 数据一键备份与迁移恢复</div>
-            <div class="hint">换新电脑或重装系统前，导出一次配置文件即可完整带走你的工资设置、日历记录与攒钱账本</div>
+            <div class="section-title">📦 本地文件记录、重新读取与备份恢复</div>
+            <div class="hint">
+              所有设置都会自动记在你电脑本地文件里；如果手动改过文件或刚启动想确认，可一键从本地重读
+              <span v-if="lastSavedTimeStr" style="margin-left: 6px;">（最近保存：{{ lastSavedTimeStr }}）</span>
+            </div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button class="btn btn-primary btn-sm" @click="exportBackupJson">⬇️ 导出备份文件</button>
+            <button class="btn btn-primary btn-sm" @click="reloadFromLocalStorage">🔄 从本地文件重新读取</button>
+            <button class="btn btn-sm" @click="saveConfig">💾 立即保存到本地</button>
+            <button v-if="isWinAppMode" class="btn btn-sm" @click="sendWinAppCommand('openDataFolder', true)">📂 打开本地数据文件夹</button>
+            <button class="btn btn-sm" @click="exportBackupJson">⬇️ 另存备份文件</button>
             <input ref="backupFileInput" type="file" accept=".json,application/json" style="display: none;" @change="onImportBackupJson" />
-            <button class="btn btn-sm" @click="backupFileInput?.click()">⬆️ 导入恢复备份</button>
+            <button class="btn btn-sm" @click="backupFileInput?.click()">⬆️ 选择任意本地文件读取</button>
           </div>
+        </div>
+        <div class="local-path-box">
+          本机配置文件位置：<strong>{{ localStoragePath || winAppStatus.localDataPath || '浏览器本地存储（可用上方“另存/选择文件”读取本机文件）' }}</strong>
         </div>
         <div v-if="backupTip" class="hint" style="color: var(--accent); font-weight: 700;">{{ backupTip }}</div>
       </section>
@@ -978,8 +1026,16 @@ const winAppStatus = ref({
   windowMode: 'wallpaper_layer',
   isRaised: false,
   showTaskbarWidget: true,
-  autoStart: false
+  showDesktopNavBar: true,
+  autoStart: false,
+  localDataPath: ''
 })
+const isEmbeddedWallpaperView = computed(() =>
+  isWinAppMode.value && winAppStatus.value.windowMode === 'wallpaper_layer' && !winAppStatus.value.isRaised
+)
+const localStoragePath = ref('')
+const lastSavedTimeStr = ref('')
+const saveBadgeVisible = ref(false)
 const layoutEditMode = ref(false)
 const desktopUrlCopied = ref(false)
 const salaryBoxRef = ref(null)
@@ -1028,6 +1084,8 @@ let hydrateTimer = null
 let carouselTimer = null
 let toastTimer = null
 let telemetryTimer = null
+let saveBadgeTimer = null
+let autoSaveTimer = null
 
 function pad2(n) { return String(n).padStart(2, '0') }
 function pad3(n) { return String(n).padStart(3, '0') }
@@ -1489,6 +1547,9 @@ function nextWallpaper() {
   const list = currentWallpapers.value
   if (!list.length) return
   currentWallpaperIndex.value = (currentWallpaperIndex.value + 1) % list.length
+  if (config.value?.skinConfig) {
+    config.value.skinConfig.selectedWallpaperIndex = currentWallpaperIndex.value
+  }
   applyWallpaperUrl(list[currentWallpaperIndex.value])
 }
 
@@ -1496,7 +1557,12 @@ function pickWallpaper(idx) {
   const list = currentWallpapers.value
   if (!list[idx]) return
   currentWallpaperIndex.value = idx
+  if (config.value?.skinConfig) {
+    config.value.skinConfig.selectedWallpaperIndex = idx
+    config.value.skinConfig.carouselEnabled = false
+  }
   applyWallpaperUrl(list[idx])
+  saveConfig()
 }
 
 function restartCarousel() {
@@ -1509,6 +1575,7 @@ function restartCarousel() {
 
 function selectSkin(skinId) {
   config.value.skinConfig.skinId = skinId
+  config.value.skinConfig.selectedWallpaperIndex = 0
   currentWallpaperIndex.value = 0
   if (currentWallpapers.value.length) applyWallpaperUrl(currentWallpapers.value[0])
   restartCarousel()
@@ -1886,6 +1953,7 @@ function createDefaultConfig() {
     holidayAutoEnabled: true,
     offWorkSummaryEnabled: true,
     hydrateReminderMin: 60,
+    paydayDay: 15,
     extraTransactions: [],
     budgetConfig: {
       useLiveIncome: true,
@@ -1927,7 +1995,8 @@ function createDefaultConfig() {
       carouselEnabled: true,
       carouselIntervalSec: 8,
       cardOpacity: 0.44,
-      bgOverlayOpacity: 0
+      bgOverlayOpacity: 0,
+      selectedWallpaperIndex: 0
     }
   }
   fillPastMonthCheckIns(cfg)
@@ -1993,6 +2062,8 @@ async function fetchInitData() {
       todayIsWorkDay.value = stateData.todayIsWorkDay
       checkedInToday.value = stateData.checkedInToday
       clockOffsetMs.value = stateData.serverBeijingEpochMs - Date.now()
+      localStoragePath.value = stateData.storagePath || ''
+      lastSavedTimeStr.value = stateData.lastSavedAt || ''
       backendAvailable.value = true
     } else {
       throw new Error('fallback')
@@ -2012,7 +2083,10 @@ async function fetchInitData() {
 
   loaded.value = true
   if (currentWallpapers.value.length) {
-    layerAUrl.value = currentWallpapers.value[0]
+    const savedIdx = Number(config.value?.skinConfig?.selectedWallpaperIndex || 0)
+    const safeIdx = Math.max(0, Math.min(savedIdx, currentWallpapers.value.length - 1))
+    currentWallpaperIndex.value = safeIdx
+    layerAUrl.value = currentWallpapers.value[safeIdx]
     activeLayer.value = 'A'
   }
   restartCarousel()
@@ -2021,7 +2095,26 @@ async function fetchInitData() {
   }
 }
 
+function showSavedFeedback(timeStr) {
+  const b = getBeijingParts(Date.now())
+  lastSavedTimeStr.value = timeStr || `${b.year}-${pad2(b.month)}-${pad2(b.day)} ${pad2(b.hour)}:${pad2(b.minute)}:${pad2(b.second)}`
+  saveBadgeVisible.value = true
+  if (saveBadgeTimer) clearTimeout(saveBadgeTimer)
+  saveBadgeTimer = setTimeout(() => { saveBadgeVisible.value = false }, 2600)
+}
+
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer)
+  autoSaveTimer = setTimeout(() => {
+    saveConfig()
+  }, 450)
+}
+
 async function saveConfig() {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer)
+    autoSaveTimer = null
+  }
   if (backendAvailable.value) {
     const res = await fetch('./api/config', {
       method: 'PUT',
@@ -2033,8 +2126,43 @@ async function saveConfig() {
     saveLocalConfig()
     const b = getBeijingParts(Date.now())
     todayIsWorkDay.value = getEffectiveSlotsForDate(b.year, b.month, b.day).isWorkDay
+    if (isWinAppMode.value) {
+      sendWinAppCommand('saveLocalConfigFile', config.value)
+    }
   }
+  showSavedFeedback()
   restartCarousel()
+}
+
+async function reloadFromLocalStorage() {
+  try {
+    if (backendAvailable.value) {
+      const res = await fetch('./api/reload', { method: 'POST' })
+      if (res.ok) {
+        const st = await res.json()
+        config.value = mergeWithDefaults(st.config || {})
+        localStoragePath.value = st.storagePath || localStoragePath.value
+        lastSavedTimeStr.value = st.lastSavedAt || lastSavedTimeStr.value
+        todayIsWorkDay.value = st.todayIsWorkDay
+        checkedInToday.value = st.checkedInToday
+        backupTip.value = '✓ 已从本机硬盘文件重新读取最新配置！'
+      }
+    } else if (isWinAppMode.value) {
+      sendWinAppCommand('loadLocalConfigFile', true)
+      backupTip.value = '✓ 已通知桌面端重新读取本地配置！'
+    } else {
+      config.value = loadLocalConfig()
+      backupTip.value = '✓ 已重新读取本地保存的配置！'
+    }
+    if (currentWallpapers.value.length) {
+      const idx = Math.max(0, Math.min(Number(config.value?.skinConfig?.selectedWallpaperIndex || 0), currentWallpapers.value.length - 1))
+      currentWallpaperIndex.value = idx
+      applyWallpaperUrl(currentWallpapers.value[idx])
+    }
+    restartCarousel()
+  } catch {
+    backupTip.value = '⚠️ 从本地读取失败，请确认本地文件权限正常'
+  }
 }
 
 async function doCheckIn() {
@@ -2206,6 +2334,27 @@ function restartHydrateTimer() {
 
 const liveBjDateKey = computed(() => formatDateKey(bj.value.year, bj.value.month, bj.value.day))
 
+const paydayCountdown = computed(() => {
+  const b = bj.value
+  const targetDay = Math.max(1, Math.min(31, Number(config.value?.paydayDay || 15)))
+  const daysThisMonth = new Date(Date.UTC(b.year, b.month, 0)).getUTCDate()
+  const payThis = Math.min(targetDay, daysThisMonth)
+  if (b.day === payThis) {
+    return { days: 0, text: `今天是发薪日（每月 ${targetDay} 日）`, isToday: true }
+  }
+  if (b.day < payThis) {
+    const diff = payThis - b.day
+    return { days: diff, text: `距发薪日还有 ${diff} 天（每月 ${targetDay} 日）`, isToday: false }
+  }
+  const nextMonthFirst = new Date(Date.UTC(b.year, b.month, 1))
+  const ny = nextMonthFirst.getUTCFullYear()
+  const nm = nextMonthFirst.getUTCMonth() + 1
+  const daysNextMonth = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
+  const payNext = Math.min(targetDay, daysNextMonth)
+  const diff = Math.round((Date.UTC(ny, nm - 1, payNext) - Date.UTC(b.year, b.month - 1, b.day)) / 86400000)
+  return { days: diff, text: `距发薪日还有 ${diff} 天（每月 ${targetDay} 日）`, isToday: false }
+})
+
 watch(liveBjDateKey, async (newKey) => {
   if (!loaded.value || !newKey || newKey === todayDateKey.value) return
   todayDateKey.value = newKey
@@ -2263,6 +2412,11 @@ function onGlobalKeyDown(e) {
   if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
     e.preventDefault()
     togglePrivacyMode()
+    return
+  }
+  if (e.key === 'Escape' && isWinAppMode.value && winAppStatus.value.isRaised &&
+      !showCheckInModal.value && !celebration.value.visible && !editingCalendarDay.value) {
+    sendWinAppCommand('returnToWallpaper', true)
   }
 }
 
@@ -2294,6 +2448,18 @@ onMounted(() => {
       powerPaused.value = Boolean(payload)
     } else if (action === 'openCheckIn') {
       showCheckInModal.value = true
+    } else if (action === 'localFileSaved' && payload) {
+      showSavedFeedback(String(payload))
+    } else if (action === 'applyLocalConfigFile' && payload && typeof payload === 'object') {
+      config.value = mergeWithDefaults(payload)
+      saveLocalConfig()
+      checkedInToday.value = Boolean(config.value.checkInRecords?.[todayDateKey.value]?.checkedIn)
+      if (currentWallpapers.value.length) {
+        const idx = Math.max(0, Math.min(Number(config.value?.skinConfig?.selectedWallpaperIndex || 0), currentWallpapers.value.length - 1))
+        currentWallpaperIndex.value = idx
+        applyWallpaperUrl(currentWallpapers.value[idx])
+      }
+      restartCarousel()
     } else if (action === 'syncClientState' && payload && typeof payload === 'object') {
       winAppStatus.value = { ...winAppStatus.value, ...payload }
     }
@@ -2314,6 +2480,8 @@ onUnmounted(() => {
   if (carouselTimer) clearInterval(carouselTimer)
   if (toastTimer) clearTimeout(toastTimer)
   if (telemetryTimer) clearInterval(telemetryTimer)
+  if (saveBadgeTimer) clearTimeout(saveBadgeTimer)
+  if (autoSaveTimer) clearTimeout(autoSaveTimer)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('keydown', onGlobalKeyDown)
   delete window.__salaryDesktopAction

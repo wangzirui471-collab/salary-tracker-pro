@@ -149,6 +149,7 @@ namespace SalaryTrackerDesktop
                 psi.CreateNoWindow = true;
                 psi.UseShellExecute = false;
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
+                psi.EnvironmentVariables["SALARY_DATA_DIR"] = AppSettings.GetUserDocumentsDataDir();
 
                 _ownedBackendProcess = Process.Start(psi);
                 return _ownedBackendProcess != null;
