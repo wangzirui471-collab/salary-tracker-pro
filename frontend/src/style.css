@@ -666,9 +666,38 @@ body {
 }
 
 /* 皮肤壁纸选择器 */
+.skin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.skin-filter-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--soft-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.skin-filter-pill:hover {
+  border-color: var(--accent);
+}
+
+.skin-filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b1120;
+}
+
 .skin-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 12px;
 }
 
@@ -690,9 +719,24 @@ body {
 }
 
 .skin-thumb {
-  height: 98px;
+  position: relative;
+  height: 102px;
   background-size: cover;
   background-position: center;
+}
+
+.skin-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .skin-info {

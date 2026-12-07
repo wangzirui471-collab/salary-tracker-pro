@@ -584,12 +584,12 @@
         </div>
       </section>
 
-      <!-- 全球经典壁纸 TOP 精选 + 动漫与漫威主题 -->
+      <!-- 高清精选壁纸库与分类筛选 -->
       <section class="glass-card">
         <div class="section-head">
           <div>
-            <div class="section-title">系统默认高清壁纸库与通透度调节</div>
-            <div class="hint">包含全球高赞 TOP 壁纸精选 + 动漫与漫威主题，默认零暗幕直接嵌入</div>
+            <div class="section-title">高审美 4K 精选壁纸库与通透度调节（共 {{ skins.length }} 套专题）</div>
+            <div class="hint">新增美女、超跑、风景、旅游、经典名作、斗破苍穹与鬼灭之刃，并全面升级复仇者联盟与热门动漫大图</div>
           </div>
 
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
@@ -609,18 +609,49 @@
           </div>
         </div>
 
-        <!-- 分组1：全球经典 TOP 精选 -->
-        <div style="margin-bottom: 18px;">
-          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🌍 全球经典壁纸 TOP 精选</div>
+        <!-- 分类筛选胶囊 -->
+        <div class="skin-filter-bar">
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'all' }"
+            @click="skinCategoryFilter = 'all'"
+          >全部 ({{ skins.length }})</button>
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'featured' }"
+            @click="skinCategoryFilter = 'featured'"
+          >🌟 精选专题 ({{ featuredSkins.length }})</button>
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'anime_hot' }"
+            @click="skinCategoryFilter = 'anime_hot'"
+          >🔥 爆款动漫与国漫 ({{ hotAnimeSkins.length }})</button>
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'marvel' }"
+            @click="skinCategoryFilter = 'marvel'"
+          >⚡ 复仇者联盟 ({{ marvelSkins.length }})</button>
+          <button
+            class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'classic_cute' }"
+            @click="skinCategoryFilter = 'classic_cute'"
+          >🎨 全球高赞与萌宠 ({{ classicCuteSkins.length }})</button>
+        </div>
+
+        <!-- 分组1：精选专题（美女 / 超跑 / 风景 / 旅游 / 经典名作） -->
+        <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'featured'" style="margin-bottom: 20px;">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🌟 热门精选专题：美女 · 超跑 · 风景 · 旅游 · 经典</div>
           <div class="skin-grid">
             <div
-              v-for="skin in globalSkins"
+              v-for="skin in featuredSkins"
               :key="skin.id"
               class="skin-card"
               :class="{ active: config.skinConfig.skinId === skin.id }"
               @click="selectSkin(skin.id)"
             >
-              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }"></div>
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }">
+                <span v-if="skin.badgeText" class="skin-badge">{{ skin.badgeText }}</span>
+              </div>
               <div class="skin-info">
                 <div>{{ skin.name }}</div>
                 <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
@@ -629,18 +660,64 @@
           </div>
         </div>
 
-        <!-- 分组2：动漫与漫威主题 -->
-        <div>
-          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🎨 动漫与漫威主题壁纸</div>
+        <!-- 分组2：爆款国漫与热血动漫 -->
+        <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'anime_hot'" style="margin-bottom: 20px;">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🔥 爆款国漫与热血动漫（斗破苍穹 · 鬼灭之刃 · 海贼王等）</div>
           <div class="skin-grid">
             <div
-              v-for="skin in animeSkins"
+              v-for="skin in hotAnimeSkins"
               :key="skin.id"
               class="skin-card"
               :class="{ active: config.skinConfig.skinId === skin.id }"
               @click="selectSkin(skin.id)"
             >
-              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }"></div>
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }">
+                <span v-if="skin.badgeText" class="skin-badge">{{ skin.badgeText }}</span>
+              </div>
+              <div class="skin-info">
+                <div>{{ skin.name }}</div>
+                <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分组3：复仇者联盟漫威史诗 -->
+        <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'marvel'" style="margin-bottom: 20px;">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">⚡ 复仇者联盟 · 漫威史诗大片（全面换新）</div>
+          <div class="skin-grid">
+            <div
+              v-for="skin in marvelSkins"
+              :key="skin.id"
+              class="skin-card"
+              :class="{ active: config.skinConfig.skinId === skin.id }"
+              @click="selectSkin(skin.id)"
+            >
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }">
+                <span v-if="skin.badgeText" class="skin-badge">{{ skin.badgeText }}</span>
+              </div>
+              <div class="skin-info">
+                <div>{{ skin.name }}</div>
+                <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分组4：全球高赞经典与治愈萌宠 -->
+        <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'classic_cute'">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🎨 全球高赞经典榜与治愈萌宠</div>
+          <div class="skin-grid">
+            <div
+              v-for="skin in classicCuteSkins"
+              :key="skin.id"
+              class="skin-card"
+              :class="{ active: config.skinConfig.skinId === skin.id }"
+              @click="selectSkin(skin.id)"
+            >
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }">
+                <span v-if="skin.badgeText" class="skin-badge">{{ skin.badgeText }}</span>
+              </div>
               <div class="skin-info">
                 <div>{{ skin.name }}</div>
                 <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
@@ -1044,6 +1121,7 @@ const loaded = ref(false)
 const backendAvailable = ref(false)
 const config = ref(null)
 const skins = ref([])
+const skinCategoryFilter = ref('all')
 const localWallpapers = ref([])
 const localFileInput = ref(null)
 const newWallpaperUrl = ref('')
@@ -1495,9 +1573,11 @@ const calendarDays = computed(() => {
   return list
 })
 
-// 皮肤与自定义壁纸合并
-const globalSkins = computed(() => skins.value.filter(s => s.group === 'global'))
-const animeSkins = computed(() => skins.value.filter(s => s.group !== 'global'))
+// 皮肤分组与自定义壁纸合并
+const featuredSkins = computed(() => skins.value.filter(s => s.group === 'featured'))
+const hotAnimeSkins = computed(() => skins.value.filter(s => s.group === 'anime_hot'))
+const marvelSkins = computed(() => skins.value.filter(s => s.group === 'marvel'))
+const classicCuteSkins = computed(() => skins.value.filter(s => s.group === 'global' || s.group === 'cute'))
 const customWallpapersMerged = computed(() => {
   const locals = localWallpapers.value.map(x => ({ id: x.id, name: x.name, src: x.dataUrl, isLocal: true }))
   const urls = (config.value?.customWallpaperUrls || []).map((x, idx) => ({ id: x.id, name: x.name || '网络壁纸', src: x.url, isLocal: false, urlIndex: idx }))
