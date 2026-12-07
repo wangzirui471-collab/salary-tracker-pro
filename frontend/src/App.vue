@@ -68,9 +68,45 @@
     </div>
   </div>
 
+  <!-- 桌面壁纸纯净模式（隐藏顶部大菜单栏，保留双表盘、激励与右上角极简天气时钟胶囊） -->
+  <template v-if="desktopMode && loaded && !pureWallpaperMode">
+    <div
+      class="glass-card desktop-hover-tools"
+      :class="{ 'is-editing': layoutEditMode }"
+      :style="themeCssVars"
+    >
+      <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
+      <button class="btn btn-sm" @click="toggleLayoutEdit">
+        {{ layoutEditMode ? '✓ 锁定布局' : '调整表盘' }}
+      </button>
+      <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">恢复默认</button>
+      <button class="btn btn-sm" @click="nextWallpaper">换壁纸</button>
+      <button class="btn btn-primary btn-sm" @click="exitDesktopMode">显示完整菜单</button>
+    </div>
+
+    <div class="glass-card desktop-mini-top-right" :style="themeCssVars">
+      <WeatherWidget
+        :city="config.weatherCity || '北京'"
+        :lat="config.weatherLat ?? 39.9042"
+        :lon="config.weatherLon ?? 116.4074"
+        :theme-vars="themeCssVars"
+        @update-city="onUpdateCity"
+      />
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button v-if="todayIsWorkDay && !checkedInToday" class="btn btn-primary btn-sm" @click="showCheckInModal = true">
+          签到 +{{ Math.round(config.checkInBonus || 20) }}元
+        </button>
+        <span v-else-if="todayIsWorkDay && checkedInToday" class="tag">✓ 已签到 +{{ formatFen(todayBonus) }}元</span>
+        <span class="clock-time" style="font-size: 15px;">
+          {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span class="clock-ms">.{{ pad3(bj.ms) }}</span>
+        </span>
+      </div>
+    </div>
+  </template>
+
   <div class="app-shell" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
-    <!-- 顶部极简导航栏 -->
-    <header class="glass-card navbar">
+    <!-- 顶部极简导航栏（桌面纯净模式下隐藏） -->
+    <header v-if="!desktopMode" class="glass-card navbar">
       <div class="nav-left">
         <div class="brand-badge">
           <BrandLogo :size="40" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" />
@@ -100,7 +136,7 @@
             @update-city="onUpdateCity"
           />
 
-          <div style="display: flex; align-items: center; gap: 6px;">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
             <button v-if="todayIsWorkDay && !checkedInToday" class="btn btn-primary btn-sm" @click="showCheckInModal = true">
               今日可签到 +{{ Math.round(config.checkInBonus || 20) }}元
             </button>
@@ -109,6 +145,16 @@
             </span>
             <span v-else class="tag">今日休息日</span>
 
+            <button
+              v-if="activePage === 'today'"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': layoutEditMode }"
+              @click="toggleLayoutEdit"
+              title="自由拖动两个表盘的位置与缩放大小"
+            >
+              {{ layoutEditMode ? '✓ 锁定布局' : '调整布局' }}
+            </button>
+            <button class="btn btn-sm" @click="enterDesktopMode" title="隐藏顶部菜单，适合嵌入电脑桌面壁纸软件">桌面模式</button>
             <button class="btn btn-sm" @click="pureWallpaperMode = true" title="隐藏面板全屏看壁纸">纯享壁纸</button>
             <button class="btn btn-sm" @click="toggleSound" :title="config.soundEnabled ? '关闭庆祝风铃声' : '开启庆祝风铃声'">
               {{ config.soundEnabled ? '🔊' : '🔇' }}
@@ -125,48 +171,81 @@
       </div>
     </header>
 
-    <!-- 页面 1：极简今日实时（左：圆形薪资表盘时钟 | 中：通透留白露壁纸 | 右：下班倒计时表盘时钟） -->
+    <!-- 布局编辑提示栏 -->
+    <div v-if="activePage === 'today' && layoutEditMode && !desktopMode" class="glass-card layout-edit-bar">
+      <div style="font-size: 13px; font-weight: 700;">
+        📐 自由排版模式：按住表盘顶部的拖动手柄可挪到屏幕任意位置，点 +/- 或拖动右下角 ◢ 可自由放大缩小
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-sm" @click="resetDialLayout">恢复默认位置与大小</button>
+        <button class="btn btn-primary btn-sm" @click="layoutEditMode = false">✓ 锁定布局</button>
+      </div>
+    </div>
+
+    <!-- 页面 1：极简今日实时（支持默认对称留白 + 自由拖动缩放位置） -->
     <main v-if="activePage === 'today'" class="today-stage">
-      <SalaryClockDial
-        :today-earned-total="todayEarnedTotal"
-        :today-target-total="todayTargetTotal"
-        :today-bonus="todayBonus"
-        :today-ratio="todayRatio"
-        :total-ms="todayProgress.totalMs"
-        :per-second-rate="perSecondRate"
-        :elapsed-formatted="formatDurationMs(todayProgress.elapsedMs, true)"
-        :status-text="todayProgress.statusText"
-        :reason="todayInfo.reason"
-        :pay-mode="config.payMode"
-        :is-work-day="todayInfo.isWorkDay"
-        :month-earned="monthSummary.earnedNow"
-        :today-ordinal="monthSummary.todayOrdinal"
-        :beijing-second="bj.second"
-        :beijing-ms="bj.ms"
-        :accent-color="currentStyle.accent"
-        :secondary-color="currentStyle.secondary"
-        @go-settings="activePage = 'settings'"
-        @go-month="activePage = 'month'"
-      />
+      <DraggableResizableBox
+        ref="salaryBoxRef"
+        title="今日挣钱表盘"
+        :editing="layoutEditMode"
+        :free-mode="Boolean(config.dialLayout?.customPositioned)"
+        :rect="config.dialLayout?.salaryDial"
+        @ensure-free="ensureFreeLayout"
+        @update:rect="val => { config.dialLayout.salaryDial = val }"
+        @commit="saveConfig"
+      >
+        <SalaryClockDial
+          :today-earned-total="todayEarnedTotal"
+          :today-target-total="todayTargetTotal"
+          :today-bonus="todayBonus"
+          :today-ratio="todayRatio"
+          :total-ms="todayProgress.totalMs"
+          :per-second-rate="perSecondRate"
+          :elapsed-formatted="formatDurationMs(todayProgress.elapsedMs, true)"
+          :status-text="todayProgress.statusText"
+          :reason="todayInfo.reason"
+          :pay-mode="config.payMode"
+          :is-work-day="todayInfo.isWorkDay"
+          :month-earned="monthSummary.earnedNow"
+          :today-ordinal="monthSummary.todayOrdinal"
+          :beijing-second="bj.second"
+          :beijing-ms="bj.ms"
+          :accent-color="currentStyle.accent"
+          :secondary-color="currentStyle.secondary"
+          @go-settings="activePage = 'settings'"
+          @go-month="activePage = 'month'"
+        />
+      </DraggableResizableBox>
 
       <!-- 中间通透留白区：专门留给高清壁纸主角 -->
-      <div class="center-spacer"></div>
+      <div v-if="!config.dialLayout?.customPositioned" class="center-spacer"></div>
 
       <!-- 右侧：下班倒计时圆形表盘时钟 -->
-      <OffWorkClockDial
-        :headline="stopwatchHeadline"
-        :main-digits="stopwatchDigits"
-        :status-text="todayProgress.statusText"
-        :today-ratio="todayRatio"
-        :total-ms="todayProgress.totalMs"
-        :elapsed-ms="todayProgress.elapsedMs"
-        :is-work-day="todayInfo.isWorkDay"
-        :segments="segmentCountdowns"
-        :beijing-second="bj.second"
-        :beijing-ms="bj.ms"
-        :accent-color="currentStyle.accent"
-        :secondary-color="currentStyle.secondary"
-      />
+      <DraggableResizableBox
+        ref="offWorkBoxRef"
+        title="下班倒计时表盘"
+        :editing="layoutEditMode"
+        :free-mode="Boolean(config.dialLayout?.customPositioned)"
+        :rect="config.dialLayout?.offWorkDial"
+        @ensure-free="ensureFreeLayout"
+        @update:rect="val => { config.dialLayout.offWorkDial = val }"
+        @commit="saveConfig"
+      >
+        <OffWorkClockDial
+          :headline="stopwatchHeadline"
+          :main-digits="stopwatchDigits"
+          :status-text="todayProgress.statusText"
+          :today-ratio="todayRatio"
+          :total-ms="todayProgress.totalMs"
+          :elapsed-ms="todayProgress.elapsedMs"
+          :is-work-day="todayInfo.isWorkDay"
+          :segments="segmentCountdowns"
+          :beijing-second="bj.second"
+          :beijing-ms="bj.ms"
+          :accent-color="currentStyle.accent"
+          :secondary-color="currentStyle.secondary"
+        />
+      </DraggableResizableBox>
     </main>
 
     <!-- 页面 2：月度总览 -->
@@ -453,6 +532,37 @@
           </div>
         </div>
       </section>
+
+      <!-- 嵌入 Windows 电脑桌面指引 -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">🖥️ 把实时工资看板直接嵌入 Windows 电脑桌面</div>
+            <div class="hint">无需任何复杂配置，配合免费动态壁纸软件就能把两个表盘和壁纸直接放在桌面图标背后</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-primary btn-sm" @click="copyDesktopUrl">
+              {{ desktopUrlCopied ? '✓ 已复制桌面网址' : '📋 复制桌面纯净模式网址' }}
+            </button>
+            <button class="btn btn-sm" @click="enterDesktopMode">🖥️ 立即预览桌面模式</button>
+          </div>
+        </div>
+
+        <div class="desktop-guide-steps">
+          <div class="desktop-guide-step">
+            <strong>第 1 步：安装动态壁纸软件</strong>
+            <span class="hint">在微软应用商店免费下载 <b>Lively Wallpaper</b>（开源免费），或者使用 Steam 上的 <b>Wallpaper Engine</b>。</span>
+          </div>
+          <div class="desktop-guide-step">
+            <strong>第 2 步：选择“添加网址壁纸”</strong>
+            <span class="hint">在软件里点击「添加壁纸 → 输入 URL」，粘贴上方复制好的「桌面纯净模式网址」。</span>
+          </div>
+          <div class="desktop-guide-step">
+            <strong>第 3 步：直接摆在桌面畅享</strong>
+            <span class="hint">打开壁纸交互开关后，还能直接在电脑桌面上点按「调整表盘」自由拖放两块表盘的位置与大小！</span>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- 页面 5：工资与排班设置 -->
@@ -614,6 +724,7 @@ import OffWorkClockDial from './components/OffWorkClockDial.vue'
 import MotivationWidget from './components/MotivationWidget.vue'
 import CelebrationModal from './components/CelebrationModal.vue'
 import FinanceAndPlansPage from './components/FinanceAndPlansPage.vue'
+import DraggableResizableBox from './components/DraggableResizableBox.vue'
 
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 const LOCAL_STORAGE_KEY = 'salary_tracker_pro_v4'
@@ -623,6 +734,11 @@ const displayOrder = [1, 2, 3, 4, 5, 6, 0]
 
 const activePage = ref('today')
 const pureWallpaperMode = ref(false)
+const desktopMode = ref(false)
+const layoutEditMode = ref(false)
+const desktopUrlCopied = ref(false)
+const salaryBoxRef = ref(null)
+const offWorkBoxRef = ref(null)
 const loaded = ref(false)
 const backendAvailable = ref(false)
 const config = ref(null)
@@ -1198,6 +1314,56 @@ function toggleSound() {
   saveConfig()
 }
 
+function toggleLayoutEdit() {
+  layoutEditMode.value = !layoutEditMode.value
+}
+
+function ensureFreeLayout() {
+  if (!config.value.dialLayout) {
+    config.value.dialLayout = {
+      customPositioned: false,
+      salaryDial: { leftPct: 4, topPct: 14, scale: 1 },
+      offWorkDial: { leftPct: 66, topPct: 14, scale: 1 }
+    }
+  }
+  if (!config.value.dialLayout.customPositioned) {
+    const sRect = salaryBoxRef.value?.measureCurrentPct()
+    const oRect = offWorkBoxRef.value?.measureCurrentPct()
+    if (sRect) config.value.dialLayout.salaryDial = sRect
+    if (oRect) config.value.dialLayout.offWorkDial = oRect
+    config.value.dialLayout.customPositioned = true
+  }
+}
+
+function resetDialLayout() {
+  config.value.dialLayout = {
+    customPositioned: false,
+    salaryDial: { leftPct: 4, topPct: 14, scale: 1 },
+    offWorkDial: { leftPct: 66, topPct: 14, scale: 1 }
+  }
+  saveConfig()
+}
+
+function enterDesktopMode() {
+  activePage.value = 'today'
+  desktopMode.value = true
+}
+
+function exitDesktopMode() {
+  desktopMode.value = false
+}
+
+async function copyDesktopUrl() {
+  const url = `${window.location.origin}${window.location.pathname}?mode=desktop`
+  try {
+    await navigator.clipboard.writeText(url)
+    desktopUrlCopied.value = true
+    setTimeout(() => { desktopUrlCopied.value = false }, 3000)
+  } catch {
+    window.prompt('请手动复制以下桌面纯净模式网址：', url)
+  }
+}
+
 function fillPastMonthCheckIns(cfg) {
   const b = getBeijingParts(Date.now())
   const bonus = Number(cfg.checkInBonus || 20)
@@ -1253,6 +1419,11 @@ function createDefaultConfig() {
       { id: 'plan_trip', name: '国内治愈海边短途旅游', icon: '🚄', targetAmount: 2000, savedAmount: 800, celebrated: false }
     ],
     customWallpaperUrls: [],
+    dialLayout: {
+      customPositioned: false,
+      salaryDial: { leftPct: 4, topPct: 14, scale: 1 },
+      offWorkDial: { leftPct: 66, topPct: 14, scale: 1 }
+    },
     schedules: {
       1: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }, { start: '19:00', end: '20:30' }],
       2: [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }],
@@ -1293,7 +1464,12 @@ function mergeWithDefaults(parsed) {
     },
     monthlyLedgers: parsed.monthlyLedgers || def.monthlyLedgers,
     savingsPlans: parsed.savingsPlans || def.savingsPlans,
-    customWallpaperUrls: parsed.customWallpaperUrls || []
+    customWallpaperUrls: parsed.customWallpaperUrls || [],
+    dialLayout: {
+      customPositioned: Boolean(parsed.dialLayout?.customPositioned),
+      salaryDial: { ...def.dialLayout.salaryDial, ...(parsed.dialLayout?.salaryDial || {}) },
+      offWorkDial: { ...def.dialLayout.offWorkDial, ...(parsed.dialLayout?.offWorkDial || {}) }
+    }
   }
 }
 
@@ -1499,6 +1675,11 @@ watch(
 )
 
 onMounted(() => {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('mode') === 'desktop') {
+    desktopMode.value = true
+    activePage.value = 'today'
+  }
   fetchInitData()
   const loop = () => {
     nowUtcMs.value = Date.now()

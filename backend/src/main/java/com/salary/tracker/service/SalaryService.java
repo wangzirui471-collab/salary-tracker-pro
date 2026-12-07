@@ -254,6 +254,7 @@ public class SalaryService {
         c.setMonthlyLedgers(new ArrayList<>());
         c.setCustomWallpaperUrls(new ArrayList<>());
         c.setSoundEnabled(true);
+        c.setDialLayout(new SalaryConfig.DialLayout());
 
         // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
         LocalDate firstDay = today.withDayOfMonth(1);
@@ -287,6 +288,9 @@ public class SalaryService {
         if (cfg.getMonthlyLedgers() == null) cfg.setMonthlyLedgers(new ArrayList<>());
         if (cfg.getSavingsPlans() == null) cfg.setSavingsPlans(createDefaultSavingsPlans());
         if (cfg.getCustomWallpaperUrls() == null) cfg.setCustomWallpaperUrls(new ArrayList<>());
+        if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
+        if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
+        if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));
         if (cfg.getCheckInBonus() <= 0) cfg.setCheckInBonus(20.0);
     }
 

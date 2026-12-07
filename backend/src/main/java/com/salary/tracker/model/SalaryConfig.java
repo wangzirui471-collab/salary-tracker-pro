@@ -160,6 +160,40 @@ public class SalaryConfig {
         public void setCelebrated(boolean celebrated) { this.celebrated = celebrated; }
     }
 
+    public static class DialRect {
+        private double leftPct;
+        private double topPct;
+        private double scale = 1.0;
+
+        public DialRect() {}
+
+        public DialRect(double leftPct, double topPct, double scale) {
+            this.leftPct = leftPct;
+            this.topPct = topPct;
+            this.scale = scale;
+        }
+
+        public double getLeftPct() { return leftPct; }
+        public void setLeftPct(double leftPct) { this.leftPct = leftPct; }
+        public double getTopPct() { return topPct; }
+        public void setTopPct(double topPct) { this.topPct = topPct; }
+        public double getScale() { return scale; }
+        public void setScale(double scale) { this.scale = scale; }
+    }
+
+    public static class DialLayout {
+        private boolean customPositioned = false;
+        private DialRect salaryDial = new DialRect(4.0, 14.0, 1.0);
+        private DialRect offWorkDial = new DialRect(66.0, 14.0, 1.0);
+
+        public boolean isCustomPositioned() { return customPositioned; }
+        public void setCustomPositioned(boolean customPositioned) { this.customPositioned = customPositioned; }
+        public DialRect getSalaryDial() { return salaryDial; }
+        public void setSalaryDial(DialRect salaryDial) { this.salaryDial = salaryDial; }
+        public DialRect getOffWorkDial() { return offWorkDial; }
+        public void setOffWorkDial(DialRect offWorkDial) { this.offWorkDial = offWorkDial; }
+    }
+
     public static class CustomWallpaperItem {
         private String id;
         private String name;
@@ -280,6 +314,7 @@ public class SalaryConfig {
     private List<SavingsPlan> savingsPlans = new ArrayList<>();
     private List<CustomWallpaperItem> customWallpaperUrls = new ArrayList<>();
     private boolean soundEnabled = true;
+    private DialLayout dialLayout = new DialLayout();
 
     public String getPayMode() { return payMode; }
     public void setPayMode(String payMode) { this.payMode = payMode; }
@@ -337,6 +372,8 @@ public class SalaryConfig {
     public void setCustomWallpaperUrls(List<CustomWallpaperItem> customWallpaperUrls) { this.customWallpaperUrls = customWallpaperUrls; }
     public boolean isSoundEnabled() { return soundEnabled; }
     public void setSoundEnabled(boolean soundEnabled) { this.soundEnabled = soundEnabled; }
+    public DialLayout getDialLayout() { return dialLayout; }
+    public void setDialLayout(DialLayout dialLayout) { this.dialLayout = dialLayout; }
 
     public static List<TimeSlot> copySlots(List<TimeSlot> src) {
         List<TimeSlot> res = new ArrayList<>();
