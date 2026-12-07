@@ -137,11 +137,11 @@
         <button v-if="layoutEditMode" class="btn btn-sm" @click="applyAvoidLeftIconsLayout">躲图标</button>
         <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">默认</button>
       </template>
-      <button class="btn btn-sm" @click="togglePrivacyMode">{{ config?.privacyMode ? '👁️' : '🙈' }}</button>
-      <button class="btn btn-sm" @click="togglePaidBreak">{{ paidBreakActive ? '🛑' : '☕' }}</button>
+      <button class="btn btn-sm" @click="togglePrivacyMode" :title="config?.privacyMode ? '关闭隐私打码 (Alt+P)' : '开启隐私打码防偷看 (Alt+P)'">{{ config?.privacyMode ? '👁️' : '🙈' }}</button>
+      <button class="btn btn-sm" @click="togglePaidBreak" :title="paidBreakActive ? '结束带薪放松' : '开启带薪放松计费'">{{ paidBreakActive ? '🛑' : '☕' }}</button>
       <button class="btn btn-sm" @click="prevWallpaper(true)" title="上一张壁纸">◀</button>
-      <button class="btn btn-sm" @click="nextWallpaper(true)" title="换下一张壁纸">换壁纸</button>
-      <button class="btn btn-sm" @click="toggleCarousel">{{ config?.skinConfig?.carouselEnabled ? '⏸ 暂停' : '▶ 轮播' }}</button>
+      <button class="btn btn-sm" @click="nextWallpaper(true)" title="换下一张壁纸">壁纸</button>
+      <button class="btn btn-sm" @click="toggleCarousel" :title="config?.skinConfig?.carouselEnabled ? '暂停壁纸自动轮播' : '开启壁纸自动轮播'">{{ config?.skinConfig?.carouselEnabled ? '⏸' : '▶' }}</button>
       <button
         v-if="isWinAppMode && (winAppStatus.windowMode !== 'wallpaper_layer' || winAppStatus.isRaised)"
         class="btn btn-sm"
