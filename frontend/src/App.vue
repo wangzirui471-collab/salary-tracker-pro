@@ -589,7 +589,7 @@
         <div class="section-head">
           <div>
             <div class="section-title">高审美 4K 精选壁纸库与通透度调节（共 {{ skins.length }} 套专题）</div>
-            <div class="hint">新增美女、超跑、风景、旅游、经典名作、斗破苍穹与鬼灭之刃，并全面升级复仇者联盟与热门动漫大图</div>
+            <div class="hint">新增性感、可爱、御姐与国风 24 张全风格美女壁纸，并全系加量超跑、风景、旅游、斗破、鬼灭与漫威大片</div>
           </div>
 
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
@@ -618,6 +618,11 @@
           >全部 ({{ skins.length }})</button>
           <button
             class="skin-filter-pill"
+            :class="{ active: skinCategoryFilter === 'beauty' }"
+            @click="skinCategoryFilter = 'beauty'"
+          >💃 绝美美女 ({{ beautySkins.length }})</button>
+          <button
+            class="skin-filter-pill"
             :class="{ active: skinCategoryFilter === 'featured' }"
             @click="skinCategoryFilter = 'featured'"
           >🌟 精选专题 ({{ featuredSkins.length }})</button>
@@ -638,9 +643,31 @@
           >🎨 全球高赞与萌宠 ({{ classicCuteSkins.length }})</button>
         </div>
 
-        <!-- 分组1：精选专题（美女 / 超跑 / 风景 / 旅游 / 经典名作） -->
+        <!-- 分组0：绝美美女多风格专题（全风格轮播 / 性感迷人 / 元气可爱 / 冷艳御姐 / 国风唯美） -->
+        <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'beauty'" style="margin-bottom: 20px;">
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">💃 绝美美女专题：全风格轮播 · 性感 · 可爱 · 御姐 · 国风</div>
+          <div class="skin-grid">
+            <div
+              v-for="skin in beautySkins"
+              :key="skin.id"
+              class="skin-card"
+              :class="{ active: config.skinConfig.skinId === skin.id }"
+              @click="selectSkin(skin.id)"
+            >
+              <div class="skin-thumb" :style="{ backgroundImage: skin.wallpapers.length ? `url('${skin.wallpapers[0]}')` : 'none' }">
+                <span v-if="skin.badgeText" class="skin-badge">{{ skin.badgeText }}</span>
+              </div>
+              <div class="skin-info">
+                <div>{{ skin.name }}</div>
+                <div class="hint">{{ skin.category }} · {{ skin.wallpapers.length }}张</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分组1：精选专题（超跑 / 风景 / 旅游 / 经典名作） -->
         <div v-if="skinCategoryFilter === 'all' || skinCategoryFilter === 'featured'" style="margin-bottom: 20px;">
-          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🌟 热门精选专题：美女 · 超跑 · 风景 · 旅游 · 经典</div>
+          <div class="section-title" style="font-size: 14px; margin-bottom: 10px;">🌟 热门精选专题：超跑 · 风景 · 旅游 · 经典</div>
           <div class="skin-grid">
             <div
               v-for="skin in featuredSkins"
@@ -1574,6 +1601,7 @@ const calendarDays = computed(() => {
 })
 
 // 皮肤分组与自定义壁纸合并
+const beautySkins = computed(() => skins.value.filter(s => s.group === 'beauty'))
 const featuredSkins = computed(() => skins.value.filter(s => s.group === 'featured'))
 const hotAnimeSkins = computed(() => skins.value.filter(s => s.group === 'anime_hot'))
 const marvelSkins = computed(() => skins.value.filter(s => s.group === 'marvel'))

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 @Service
 public class SkinService {
 
-    private static final String WALLPAPER_VERSION = "?v=6";
+    private static final String WALLPAPER_VERSION = "?v=7";
     private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)(?=\\.[^.]+$)");
 
     public static class SkinInfo {
@@ -50,14 +50,21 @@ public class SkinService {
     public List<SkinInfo> getAllSkins() {
         List<SkinInfo> list = new ArrayList<>();
 
-        // 分组 1：热门精选专题（美女、超跑、风景、旅游、经典）
-        list.add(buildSkin("beauty_aesthetic", "绝美光影与氛围感美女", "高颜值人像", "featured", "#f472b6", "#c084fc", "高赞颜值", List.of("beauty_aesthetic")));
+        // 分组 0：绝美美女专题（全风格轮播 + 性感迷人 + 元气可爱 + 冷艳御姐 + 国风唯美）
+        list.add(buildSkin("beauty_all", "绝美美女 · 全风格轮播", "高颜值合集", "beauty", "#f472b6", "#fb7185", "24张全风格",
+                List.of("beauty_sexy", "beauty_cute", "beauty_yujie", "beauty_aesthetic")));
+        list.add(buildSkin("beauty_sexy", "性感迷人 · 时尚辣妹与夜色魅影", "性感迷人", "beauty", "#f43f5e", "#f472b6", "氛围辣妹", List.of("beauty_sexy")));
+        list.add(buildSkin("beauty_cute", "元气可爱 · 清纯甜妹与少女感", "甜美可爱", "beauty", "#fb7185", "#fbbf24", "清纯元气", List.of("beauty_cute")));
+        list.add(buildSkin("beauty_yujie", "冷艳御姐 · 港风复古与高级女王", "冷艳御姐", "beauty", "#a855f7", "#f43f5e", "高级气场", List.of("beauty_yujie")));
+        list.add(buildSkin("beauty_aesthetic", "国风唯美 · 仙气古韵与光影女神", "国风仙气", "beauty", "#ec4899", "#38bdf8", "绝美光影", List.of("beauty_aesthetic")));
+
+        // 分组 1：热门精选专题（超跑、风景、旅游、经典）
         list.add(buildSkin("supercar", "炫酷超跑与性能名车", "极速座驾", "featured", "#f43f5e", "#fb923c", "性能怪兽", List.of("supercar")));
         list.add(buildSkin("scenery_hd", "震撼绝美自然风景", "大片风光", "featured", "#10b981", "#38bdf8", "壁纸殿堂", List.of("scenery_hd")));
         list.add(buildSkin("travel_world", "全球梦中旅游胜地", "环球旅行", "featured", "#0ea5e9", "#f59e0b", "治愈远方", List.of("travel_world")));
         list.add(buildSkin("classic_iconic", "全球传奇经典名作", "经典殿堂", "featured", "#8b5cf6", "#38bdf8", "万赞封神", List.of("classic_iconic")));
 
-        // 分组 2：爆款国漫与热血动漫（含斗破苍穹、鬼灭之刃及全套焕新）
+        // 分组 2：爆款国漫与热血动漫（含斗破苍穹、鬼灭之刃及全套加量）
         list.add(buildSkin("btth", "斗破苍穹", "巅峰国漫", "anime_hot", "#f97316", "#ef4444", "异火燃魂", List.of("btth")));
         list.add(buildSkin("demon_slayer", "鬼灭之刃", "高燃日漫", "anime_hot", "#06b6d4", "#f43f5e", "全集中呼吸", List.of("demon_slayer")));
         list.add(buildSkin("onepiece", "海贼王", "热血航海", "anime_hot", "#ef4444", "#fbbf24", "草帽一伙", List.of("onepiece")));
@@ -65,7 +72,7 @@ public class SkinService {
         list.add(buildSkin("conan", "名侦探柯南", "推理经典", "anime_hot", "#3b82f6", "#ef4444", "月下魔术", List.of("conan")));
         list.add(buildSkin("shinchan", "蜡笔小新", "治愈日常", "anime_hot", "#f43f5e", "#fbbf24", "春日部时光", List.of("shinchan")));
 
-        // 分组 3：复仇者联盟漫威史诗全系升级
+        // 分组 3：复仇者联盟漫威史诗全系
         list.add(buildSkin("avengers_all", "复仇者联盟 · 全员轮播", "漫威英雄", "marvel", "#38bdf8", "#a855f7", "终局集结",
                 List.of("avengers_team", "avengers_ironman", "avengers_strange", "avengers_hulk", "avengers_rocket", "avengers_thanos")));
         list.add(buildSkin("avengers_ironman", "复仇者联盟 · 钢铁侠", "漫威角色", "marvel", "#ef4444", "#fbbf24", "马克战甲", List.of("avengers_ironman")));

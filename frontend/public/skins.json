@@ -1,18 +1,105 @@
 [
     {
-        "id":  "beauty_aesthetic",
-        "name":  "绝美光影与氛围感美女",
-        "category":  "高颜值人像",
-        "group":  "featured",
+        "id":  "beauty_all",
+        "name":  "绝美美女 · 全风格轮播",
+        "category":  "高颜值合集",
+        "group":  "beauty",
         "accentColor":  "#f472b6",
-        "secondaryColor":  "#c084fc",
-        "badgeText":  "高赞颜值",
+        "secondaryColor":  "#fb7185",
+        "badgeText":  "24张全风格",
         "wallpapers":  [
-                           "wallpapers/beauty_aesthetic/bg_1.jpg?v=6",
-                           "wallpapers/beauty_aesthetic/bg_2.jpg?v=6",
-                           "wallpapers/beauty_aesthetic/bg_3.jpg?v=6",
-                           "wallpapers/beauty_aesthetic/bg_4.jpg?v=6",
-                           "wallpapers/beauty_aesthetic/bg_5.jpg?v=6"
+                           "wallpapers/beauty_sexy/bg_1.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_2.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_3.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_4.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_5.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_6.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_1.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_2.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_3.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_4.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_5.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_6.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_1.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_2.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_3.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_4.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_5.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_6.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_1.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_2.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_3.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_4.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_5.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_6.jpg?v=7"
+                       ]
+    },
+    {
+        "id":  "beauty_sexy",
+        "name":  "性感迷人 · 时尚辣妹与夜色魅影",
+        "category":  "性感迷人",
+        "group":  "beauty",
+        "accentColor":  "#f43f5e",
+        "secondaryColor":  "#f472b6",
+        "badgeText":  "氛围辣妹",
+        "wallpapers":  [
+                           "wallpapers/beauty_sexy/bg_1.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_2.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_3.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_4.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_5.jpg?v=7",
+                           "wallpapers/beauty_sexy/bg_6.jpg?v=7"
+                       ]
+    },
+    {
+        "id":  "beauty_cute",
+        "name":  "元气可爱 · 清纯甜妹与少女感",
+        "category":  "甜美可爱",
+        "group":  "beauty",
+        "accentColor":  "#fb7185",
+        "secondaryColor":  "#fbbf24",
+        "badgeText":  "清纯元气",
+        "wallpapers":  [
+                           "wallpapers/beauty_cute/bg_1.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_2.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_3.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_4.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_5.jpg?v=7",
+                           "wallpapers/beauty_cute/bg_6.jpg?v=7"
+                       ]
+    },
+    {
+        "id":  "beauty_yujie",
+        "name":  "冷艳御姐 · 港风复古与高级女王",
+        "category":  "冷艳御姐",
+        "group":  "beauty",
+        "accentColor":  "#a855f7",
+        "secondaryColor":  "#f43f5e",
+        "badgeText":  "高级气场",
+        "wallpapers":  [
+                           "wallpapers/beauty_yujie/bg_1.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_2.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_3.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_4.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_5.jpg?v=7",
+                           "wallpapers/beauty_yujie/bg_6.jpg?v=7"
+                       ]
+    },
+    {
+        "id":  "beauty_aesthetic",
+        "name":  "国风唯美 · 仙气古韵与光影女神",
+        "category":  "国风仙气",
+        "group":  "beauty",
+        "accentColor":  "#ec4899",
+        "secondaryColor":  "#38bdf8",
+        "badgeText":  "绝美光影",
+        "wallpapers":  [
+                           "wallpapers/beauty_aesthetic/bg_1.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_2.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_3.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_4.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_5.jpg?v=7",
+                           "wallpapers/beauty_aesthetic/bg_6.jpg?v=7"
                        ]
     },
     {
@@ -24,11 +111,14 @@
         "secondaryColor":  "#fb923c",
         "badgeText":  "性能怪兽",
         "wallpapers":  [
-                           "wallpapers/supercar/bg_1.jpg?v=6",
-                           "wallpapers/supercar/bg_2.jpg?v=6",
-                           "wallpapers/supercar/bg_3.jpg?v=6",
-                           "wallpapers/supercar/bg_4.jpg?v=6",
-                           "wallpapers/supercar/bg_5.jpg?v=6"
+                           "wallpapers/supercar/bg_1.jpg?v=7",
+                           "wallpapers/supercar/bg_2.jpg?v=7",
+                           "wallpapers/supercar/bg_3.jpg?v=7",
+                           "wallpapers/supercar/bg_4.jpg?v=7",
+                           "wallpapers/supercar/bg_5.jpg?v=7",
+                           "wallpapers/supercar/bg_6.jpg?v=7",
+                           "wallpapers/supercar/bg_7.jpg?v=7",
+                           "wallpapers/supercar/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -40,11 +130,14 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "壁纸殿堂",
         "wallpapers":  [
-                           "wallpapers/scenery_hd/bg_1.jpg?v=6",
-                           "wallpapers/scenery_hd/bg_2.jpg?v=6",
-                           "wallpapers/scenery_hd/bg_3.jpg?v=6",
-                           "wallpapers/scenery_hd/bg_4.jpg?v=6",
-                           "wallpapers/scenery_hd/bg_5.jpg?v=6"
+                           "wallpapers/scenery_hd/bg_1.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_2.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_3.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_4.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_5.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_6.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_7.jpg?v=7",
+                           "wallpapers/scenery_hd/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -56,11 +149,14 @@
         "secondaryColor":  "#f59e0b",
         "badgeText":  "治愈远方",
         "wallpapers":  [
-                           "wallpapers/travel_world/bg_1.jpg?v=6",
-                           "wallpapers/travel_world/bg_2.jpg?v=6",
-                           "wallpapers/travel_world/bg_3.jpg?v=6",
-                           "wallpapers/travel_world/bg_4.jpg?v=6",
-                           "wallpapers/travel_world/bg_5.jpg?v=6"
+                           "wallpapers/travel_world/bg_1.jpg?v=7",
+                           "wallpapers/travel_world/bg_2.jpg?v=7",
+                           "wallpapers/travel_world/bg_3.jpg?v=7",
+                           "wallpapers/travel_world/bg_4.jpg?v=7",
+                           "wallpapers/travel_world/bg_5.jpg?v=7",
+                           "wallpapers/travel_world/bg_6.jpg?v=7",
+                           "wallpapers/travel_world/bg_7.jpg?v=7",
+                           "wallpapers/travel_world/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -72,11 +168,14 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "万赞封神",
         "wallpapers":  [
-                           "wallpapers/classic_iconic/bg_1.jpg?v=6",
-                           "wallpapers/classic_iconic/bg_2.jpg?v=6",
-                           "wallpapers/classic_iconic/bg_3.jpg?v=6",
-                           "wallpapers/classic_iconic/bg_4.jpg?v=6",
-                           "wallpapers/classic_iconic/bg_5.jpg?v=6"
+                           "wallpapers/classic_iconic/bg_1.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_2.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_3.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_4.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_5.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_6.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_7.jpg?v=7",
+                           "wallpapers/classic_iconic/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -88,11 +187,14 @@
         "secondaryColor":  "#ef4444",
         "badgeText":  "异火燃魂",
         "wallpapers":  [
-                           "wallpapers/btth/bg_1.jpg?v=6",
-                           "wallpapers/btth/bg_2.jpg?v=6",
-                           "wallpapers/btth/bg_3.jpg?v=6",
-                           "wallpapers/btth/bg_4.jpg?v=6",
-                           "wallpapers/btth/bg_5.jpg?v=6"
+                           "wallpapers/btth/bg_1.jpg?v=7",
+                           "wallpapers/btth/bg_2.jpg?v=7",
+                           "wallpapers/btth/bg_3.jpg?v=7",
+                           "wallpapers/btth/bg_4.jpg?v=7",
+                           "wallpapers/btth/bg_5.jpg?v=7",
+                           "wallpapers/btth/bg_6.jpg?v=7",
+                           "wallpapers/btth/bg_7.jpg?v=7",
+                           "wallpapers/btth/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -104,11 +206,14 @@
         "secondaryColor":  "#f43f5e",
         "badgeText":  "全集中呼吸",
         "wallpapers":  [
-                           "wallpapers/demon_slayer/bg_1.jpg?v=6",
-                           "wallpapers/demon_slayer/bg_2.jpg?v=6",
-                           "wallpapers/demon_slayer/bg_3.jpg?v=6",
-                           "wallpapers/demon_slayer/bg_4.jpg?v=6",
-                           "wallpapers/demon_slayer/bg_5.jpg?v=6"
+                           "wallpapers/demon_slayer/bg_1.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_2.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_3.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_4.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_5.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_6.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_7.jpg?v=7",
+                           "wallpapers/demon_slayer/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -120,11 +225,14 @@
         "secondaryColor":  "#fbbf24",
         "badgeText":  "草帽一伙",
         "wallpapers":  [
-                           "wallpapers/onepiece/bg_1.jpg?v=6",
-                           "wallpapers/onepiece/bg_2.jpg?v=6",
-                           "wallpapers/onepiece/bg_3.jpg?v=6",
-                           "wallpapers/onepiece/bg_4.jpg?v=6",
-                           "wallpapers/onepiece/bg_5.jpg?v=6"
+                           "wallpapers/onepiece/bg_1.jpg?v=7",
+                           "wallpapers/onepiece/bg_2.jpg?v=7",
+                           "wallpapers/onepiece/bg_3.jpg?v=7",
+                           "wallpapers/onepiece/bg_4.jpg?v=7",
+                           "wallpapers/onepiece/bg_5.jpg?v=7",
+                           "wallpapers/onepiece/bg_6.jpg?v=7",
+                           "wallpapers/onepiece/bg_7.jpg?v=7",
+                           "wallpapers/onepiece/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -136,11 +244,14 @@
         "secondaryColor":  "#facc15",
         "badgeText":  "木叶疾风",
         "wallpapers":  [
-                           "wallpapers/naruto/bg_1.jpg?v=6",
-                           "wallpapers/naruto/bg_2.jpg?v=6",
-                           "wallpapers/naruto/bg_3.jpg?v=6",
-                           "wallpapers/naruto/bg_4.jpg?v=6",
-                           "wallpapers/naruto/bg_5.jpg?v=6"
+                           "wallpapers/naruto/bg_1.jpg?v=7",
+                           "wallpapers/naruto/bg_2.jpg?v=7",
+                           "wallpapers/naruto/bg_3.jpg?v=7",
+                           "wallpapers/naruto/bg_4.jpg?v=7",
+                           "wallpapers/naruto/bg_5.jpg?v=7",
+                           "wallpapers/naruto/bg_6.jpg?v=7",
+                           "wallpapers/naruto/bg_7.jpg?v=7",
+                           "wallpapers/naruto/bg_8.jpg?v=7"
                        ]
     },
     {
@@ -152,10 +263,11 @@
         "secondaryColor":  "#ef4444",
         "badgeText":  "月下魔术",
         "wallpapers":  [
-                           "wallpapers/conan/bg_1.jpg?v=6",
-                           "wallpapers/conan/bg_2.jpg?v=6",
-                           "wallpapers/conan/bg_3.jpg?v=6",
-                           "wallpapers/conan/bg_4.jpg?v=6"
+                           "wallpapers/conan/bg_1.jpg?v=7",
+                           "wallpapers/conan/bg_2.jpg?v=7",
+                           "wallpapers/conan/bg_3.jpg?v=7",
+                           "wallpapers/conan/bg_4.jpg?v=7",
+                           "wallpapers/conan/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -167,10 +279,11 @@
         "secondaryColor":  "#fbbf24",
         "badgeText":  "春日部时光",
         "wallpapers":  [
-                           "wallpapers/shinchan/bg_1.jpg?v=6",
-                           "wallpapers/shinchan/bg_2.jpg?v=6",
-                           "wallpapers/shinchan/bg_3.jpg?v=6",
-                           "wallpapers/shinchan/bg_4.jpg?v=6"
+                           "wallpapers/shinchan/bg_1.jpg?v=7",
+                           "wallpapers/shinchan/bg_2.jpg?v=7",
+                           "wallpapers/shinchan/bg_3.jpg?v=7",
+                           "wallpapers/shinchan/bg_4.jpg?v=7",
+                           "wallpapers/shinchan/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -182,29 +295,35 @@
         "secondaryColor":  "#a855f7",
         "badgeText":  "终局集结",
         "wallpapers":  [
-                           "wallpapers/avengers_team/bg_1.jpg?v=6",
-                           "wallpapers/avengers_team/bg_2.jpg?v=6",
-                           "wallpapers/avengers_team/bg_3.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_1.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_2.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_3.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_4.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_1.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_2.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_3.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_4.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_1.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_2.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_3.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_4.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_1.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_2.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_3.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_4.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_1.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_2.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_3.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_4.jpg?v=6"
+                           "wallpapers/avengers_team/bg_1.jpg?v=7",
+                           "wallpapers/avengers_team/bg_2.jpg?v=7",
+                           "wallpapers/avengers_team/bg_3.jpg?v=7",
+                           "wallpapers/avengers_team/bg_4.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_1.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_2.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_3.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_4.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_5.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_1.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_2.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_3.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_4.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_5.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_1.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_2.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_3.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_4.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_5.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_1.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_2.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_3.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_4.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_5.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_1.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_2.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_3.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_4.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -216,10 +335,11 @@
         "secondaryColor":  "#fbbf24",
         "badgeText":  "马克战甲",
         "wallpapers":  [
-                           "wallpapers/avengers_ironman/bg_1.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_2.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_3.jpg?v=6",
-                           "wallpapers/avengers_ironman/bg_4.jpg?v=6"
+                           "wallpapers/avengers_ironman/bg_1.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_2.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_3.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_4.jpg?v=7",
+                           "wallpapers/avengers_ironman/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -231,10 +351,11 @@
         "secondaryColor":  "#fbbf24",
         "badgeText":  "无限手套",
         "wallpapers":  [
-                           "wallpapers/avengers_thanos/bg_1.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_2.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_3.jpg?v=6",
-                           "wallpapers/avengers_thanos/bg_4.jpg?v=6"
+                           "wallpapers/avengers_thanos/bg_1.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_2.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_3.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_4.jpg?v=7",
+                           "wallpapers/avengers_thanos/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -246,10 +367,11 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "至尊法师",
         "wallpapers":  [
-                           "wallpapers/avengers_strange/bg_1.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_2.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_3.jpg?v=6",
-                           "wallpapers/avengers_strange/bg_4.jpg?v=6"
+                           "wallpapers/avengers_strange/bg_1.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_2.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_3.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_4.jpg?v=7",
+                           "wallpapers/avengers_strange/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -261,10 +383,11 @@
         "secondaryColor":  "#84cc16",
         "badgeText":  "战神浩克",
         "wallpapers":  [
-                           "wallpapers/avengers_hulk/bg_1.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_2.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_3.jpg?v=6",
-                           "wallpapers/avengers_hulk/bg_4.jpg?v=6"
+                           "wallpapers/avengers_hulk/bg_1.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_2.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_3.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_4.jpg?v=7",
+                           "wallpapers/avengers_hulk/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -276,10 +399,11 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "火箭浣熊",
         "wallpapers":  [
-                           "wallpapers/avengers_rocket/bg_1.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_2.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_3.jpg?v=6",
-                           "wallpapers/avengers_rocket/bg_4.jpg?v=6"
+                           "wallpapers/avengers_rocket/bg_1.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_2.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_3.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_4.jpg?v=7",
+                           "wallpapers/avengers_rocket/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -291,12 +415,12 @@
         "secondaryColor":  "#fbbf24",
         "badgeText":  "年度精选",
         "wallpapers":  [
-                           "wallpapers/global_toplist/bg_1.jpg?v=6",
-                           "wallpapers/global_toplist/bg_2.jpg?v=6",
-                           "wallpapers/global_toplist/bg_3.jpg?v=6",
-                           "wallpapers/global_toplist/bg_4.jpg?v=6",
-                           "wallpapers/global_toplist/bg_5.jpg?v=6",
-                           "wallpapers/global_toplist/bg_6.jpg?v=6"
+                           "wallpapers/global_toplist/bg_1.jpg?v=7",
+                           "wallpapers/global_toplist/bg_2.jpg?v=7",
+                           "wallpapers/global_toplist/bg_3.jpg?v=7",
+                           "wallpapers/global_toplist/bg_4.jpg?v=7",
+                           "wallpapers/global_toplist/bg_5.jpg?v=7",
+                           "wallpapers/global_toplist/bg_6.jpg?v=7"
                        ]
     },
     {
@@ -308,11 +432,11 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "呼吸感大片",
         "wallpapers":  [
-                           "wallpapers/global_nature/bg_1.jpg?v=6",
-                           "wallpapers/global_nature/bg_2.jpg?v=6",
-                           "wallpapers/global_nature/bg_3.jpg?v=6",
-                           "wallpapers/global_nature/bg_4.jpg?v=6",
-                           "wallpapers/global_nature/bg_5.jpg?v=6"
+                           "wallpapers/global_nature/bg_1.jpg?v=7",
+                           "wallpapers/global_nature/bg_2.jpg?v=7",
+                           "wallpapers/global_nature/bg_3.jpg?v=7",
+                           "wallpapers/global_nature/bg_4.jpg?v=7",
+                           "wallpapers/global_nature/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -324,11 +448,11 @@
         "secondaryColor":  "#34d399",
         "badgeText":  "治愈动画",
         "wallpapers":  [
-                           "wallpapers/global_ghibli/bg_1.jpg?v=6",
-                           "wallpapers/global_ghibli/bg_2.jpg?v=6",
-                           "wallpapers/global_ghibli/bg_3.jpg?v=6",
-                           "wallpapers/global_ghibli/bg_4.jpg?v=6",
-                           "wallpapers/global_ghibli/bg_5.jpg?v=6"
+                           "wallpapers/global_ghibli/bg_1.jpg?v=7",
+                           "wallpapers/global_ghibli/bg_2.jpg?v=7",
+                           "wallpapers/global_ghibli/bg_3.jpg?v=7",
+                           "wallpapers/global_ghibli/bg_4.jpg?v=7",
+                           "wallpapers/global_ghibli/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -340,11 +464,11 @@
         "secondaryColor":  "#38bdf8",
         "badgeText":  "深邃宇宙",
         "wallpapers":  [
-                           "wallpapers/global_space/bg_1.jpg?v=6",
-                           "wallpapers/global_space/bg_2.jpg?v=6",
-                           "wallpapers/global_space/bg_3.jpg?v=6",
-                           "wallpapers/global_space/bg_4.jpg?v=6",
-                           "wallpapers/global_space/bg_5.jpg?v=6"
+                           "wallpapers/global_space/bg_1.jpg?v=7",
+                           "wallpapers/global_space/bg_2.jpg?v=7",
+                           "wallpapers/global_space/bg_3.jpg?v=7",
+                           "wallpapers/global_space/bg_4.jpg?v=7",
+                           "wallpapers/global_space/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -356,11 +480,11 @@
         "secondaryColor":  "#22d3ee",
         "badgeText":  "艺术美学",
         "wallpapers":  [
-                           "wallpapers/global_cyber_art/bg_1.jpg?v=6",
-                           "wallpapers/global_cyber_art/bg_2.jpg?v=6",
-                           "wallpapers/global_cyber_art/bg_3.jpg?v=6",
-                           "wallpapers/global_cyber_art/bg_4.jpg?v=6",
-                           "wallpapers/global_cyber_art/bg_5.jpg?v=6"
+                           "wallpapers/global_cyber_art/bg_1.jpg?v=7",
+                           "wallpapers/global_cyber_art/bg_2.jpg?v=7",
+                           "wallpapers/global_cyber_art/bg_3.jpg?v=7",
+                           "wallpapers/global_cyber_art/bg_4.jpg?v=7",
+                           "wallpapers/global_cyber_art/bg_5.jpg?v=7"
                        ]
     },
     {
@@ -372,9 +496,9 @@
         "secondaryColor":  "#f472b6",
         "badgeText":  "软萌日常",
         "wallpapers":  [
-                           "wallpapers/maltese/bg_1.jpg?v=6",
-                           "wallpapers/maltese/bg_2.jpg?v=6",
-                           "wallpapers/maltese/bg_3.jpg?v=6"
+                           "wallpapers/maltese/bg_1.jpg?v=7",
+                           "wallpapers/maltese/bg_2.jpg?v=7",
+                           "wallpapers/maltese/bg_3.jpg?v=7"
                        ]
     },
     {
@@ -386,10 +510,10 @@
         "secondaryColor":  "#818cf8",
         "badgeText":  "企鹅高松灯",
         "wallpapers":  [
-                           "wallpapers/gugugaga/bg_1.jpg?v=6",
-                           "wallpapers/gugugaga/bg_2.jpg?v=6",
-                           "wallpapers/gugugaga/bg_3.jpg?v=6",
-                           "wallpapers/gugugaga/bg_4.jpg?v=6"
+                           "wallpapers/gugugaga/bg_1.jpg?v=7",
+                           "wallpapers/gugugaga/bg_2.jpg?v=7",
+                           "wallpapers/gugugaga/bg_3.jpg?v=7",
+                           "wallpapers/gugugaga/bg_4.jpg?v=7"
                        ]
     },
     {
@@ -401,9 +525,9 @@
         "secondaryColor":  "#facc15",
         "badgeText":  "可爱萌蛙",
         "wallpapers":  [
-                           "wallpapers/naiwa/bg_1.jpg?v=6",
-                           "wallpapers/naiwa/bg_2.jpg?v=6",
-                           "wallpapers/naiwa/bg_3.jpg?v=6"
+                           "wallpapers/naiwa/bg_1.jpg?v=7",
+                           "wallpapers/naiwa/bg_2.jpg?v=7",
+                           "wallpapers/naiwa/bg_3.jpg?v=7"
                        ]
     }
 ]
