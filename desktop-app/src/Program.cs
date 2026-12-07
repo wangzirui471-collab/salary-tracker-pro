@@ -84,7 +84,8 @@ namespace SalaryTrackerDesktop
                 log("=== 实时工资看板桌面端自检开始 ===");
 
                 AppSettings cfg = AppSettings.Load();
-                log(string.Format("[PASS] 配置加载成功: 版本=v{0}, 默认模式={1}, 底部小条={2}", cfg.SettingsVersion, cfg.WindowMode, cfg.ShowTaskbarWidget));
+                log(string.Format("[PASS] 配置加载成功: 版本=v{0}, 默认模式={1}, 底部小条={2}, 停靠={3}",
+                    cfg.SettingsVersion, cfg.WindowMode, cfg.ShowTaskbarWidget, cfg.TaskbarDockMode));
 
                 bool autoStart = AppSettings.IsAutoStartEnabled();
                 log(string.Format("[PASS] 开机自启注册表只读检测: {0}", autoStart ? "已启用" : "未启用(默认)"));
@@ -105,11 +106,12 @@ namespace SalaryTrackerDesktop
                 Rectangle tb;
                 Rectangle nr;
                 DesktopEmbedder.GetTaskbarGeometry(out tb, out nr);
-                log(string.Format("[PASS] 桌面与任务栏探测完成: 任务栏={0}, 深浅色={1}",
-                    tb, DesktopEmbedder.IsSystemLightTaskbar() ? "浅色" : "深色"));
+                bool occ = DesktopEmbedder.IsDesktopOccluded(IntPtr.Zero, IntPtr.Zero);
+                log(string.Format("[PASS] 桌面与任务栏探测完成: 任务栏={0}, 深浅色={1}, 遮挡={2}",
+                    tb, DesktopEmbedder.IsSystemLightTaskbar() ? "浅色" : "深色", occ));
 
                 using (ContextMenuStrip m = new ContextMenuStrip())
-                using (TaskbarWidgetForm widget = new TaskbarWidgetForm(m, cfg.TaskbarCustomX, false))
+                using (TaskbarWidgetForm widget = new TaskbarWidgetForm(m, cfg.TaskbarDockMode, cfg.TaskbarCustomX, false))
                 {
                     TelemetrySnapshot snap = new TelemetrySnapshot();
                     snap.TodayEarned = 73.52;
@@ -118,8 +120,9 @@ namespace SalaryTrackerDesktop
                     snap.StatusText = "测试运行";
                     snap.CountdownDigits = "01:17:46";
                     snap.ProgressPct = 31.5;
+                    snap.PrivacyMode = true;
                     widget.UpdateTelemetry(snap);
-                    log("[PASS] 底部任务栏悬浮小条组件初始化与数据刷新正常");
+                    log("[PASS] 底部任务栏悬浮小条组件与隐私模式刷新正常");
                 }
 
                 string wv2Runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();

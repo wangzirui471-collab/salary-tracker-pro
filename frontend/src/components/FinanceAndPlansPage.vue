@@ -53,17 +53,17 @@
       <!-- 算账核心指标卡 -->
       <div class="grid-4" style="margin-bottom: 14px;">
         <div class="kpi-box">
-          <div class="kpi-label">本月算账收入</div>
-          <div class="kpi-val">¥{{ formatFen(effectiveIncome) }}</div>
+          <div class="kpi-label">本月算账收入<span v-if="monthExtraIncome > 0">（含外快）</span></div>
+          <div class="kpi-val">{{ privacyMode ? '¥***.**' : `¥${formatFen(effectiveIncome)}` }}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">本月预计总开销</div>
-          <div class="kpi-val" style="color: #fb923c;">¥{{ formatFen(totalExpense) }}</div>
+          <div class="kpi-label">本月预计总开销<span v-if="monthExtraExpense > 0">（含随手记）</span></div>
+          <div class="kpi-val" style="color: #fb923c;">{{ privacyMode ? '¥***.**' : `¥${formatFen(totalExpense)}` }}</div>
         </div>
         <div class="kpi-box">
           <div class="kpi-label">本月预计可存下</div>
           <div class="kpi-val" :style="{ color: projectedSaving >= 0 ? '#34d399' : '#f43f5e' }">
-            ¥{{ formatFen(projectedSaving) }}
+            {{ privacyMode ? '¥***.**' : `¥${formatFen(projectedSaving)}` }}
           </div>
         </div>
         <div class="kpi-box">
@@ -144,6 +144,53 @@
         </div>
       </div>
 
+      <!-- 随手记一笔临时收支（奶茶、餐饮、电影、外快等） -->
+      <div style="margin-top: 18px; border-top: 1px solid var(--border); padding-top: 16px;">
+        <div class="section-head" style="margin-bottom: 10px;">
+          <div>
+            <strong style="font-size: 14px;">随手记一笔临时花销 / 外快（{{ currentMonthKey }}）</strong>
+            <span class="hint" style="margin-left: 8px;">临时支出 ¥{{ formatFen(monthExtraExpense) }} · 临时外快 ¥{{ formatFen(monthExtraIncome) }}</span>
+          </div>
+        </div>
+
+        <div class="quick-tx-bar">
+          <select class="input" style="width: 112px;" v-model="newTx.type">
+            <option value="expense">临时支出</option>
+            <option value="income">外快收入</option>
+          </select>
+          <select class="input" style="width: 68px;" v-model="newTx.icon">
+            <option value="☕">☕</option>
+            <option value="🍔">🍔</option>
+            <option value="🛍️">🛍️</option>
+            <option value="🎬">🎬</option>
+            <option value="🚗">🚗</option>
+            <option value="🧧">🧧</option>
+          </select>
+          <input type="text" class="input" style="flex: 1; min-width: 120px;" v-model="newTx.note" placeholder="备注，如：买杯霸王茶姬 / 发小红包" @keyup.enter="addExtraTx" />
+          <input type="number" step="1" min="0" class="input" style="width: 110px;" v-model.number="newTx.amount" placeholder="金额" @keyup.enter="addExtraTx" />
+          <button class="btn btn-primary btn-sm" @click="addExtraTx">+ 记一笔</button>
+        </div>
+
+        <div v-if="monthExtraTxs.length" class="ledger-list" style="margin-top: 10px;">
+          <div v-for="tx in monthExtraTxs" :key="tx.id" class="ledger-item">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span>{{ tx.icon }}</span>
+              <span class="tag" :style="{ color: tx.type === 'income' ? '#34d399' : '#fb923c' }">
+                {{ tx.type === 'income' ? '外快收入' : '临时支出' }}
+              </span>
+              <strong>{{ tx.note || '随手记账' }}</strong>
+              <span class="hint">{{ tx.dateKey }}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <strong :style="{ color: tx.type === 'income' ? '#34d399' : '#fb923c', fontFamily: 'monospace' }">
+                {{ tx.type === 'income' ? '+' : '-' }}¥{{ privacyMode ? '***' : formatFen(tx.amount) }}
+              </strong>
+              <button class="btn btn-sm btn-danger" @click="removeExtraTx(tx.id)">删</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 每月有没有做到打卡账本 -->
       <div style="margin-top: 18px; border-top: 1px solid var(--border); padding-top: 16px;">
         <div class="section-head" style="margin-bottom: 10px;">
@@ -179,9 +226,42 @@
           <div class="section-title">攒钱心愿计划（去欧洲旅游、做近视手术等）</div>
           <div class="hint">把大目标拆解成每一次存入，达成 100% 时立即送上治愈庆祝</div>
         </div>
-        <button class="btn btn-primary btn-sm" @click="showAddPlan = !showAddPlan">
-          {{ showAddPlan ? '收起表单' : '+ 新建攒钱计划' }}
-        </button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button
+            v-if="projectedSaving > 0 && pendingPlans.length > 0"
+            class="btn btn-sm"
+            @click="openSurplusAllocator"
+          >
+            ✨ 一键分配本月结余（¥{{ privacyMode ? '***' : Math.round(projectedSaving) }}）
+          </button>
+          <button class="btn btn-primary btn-sm" @click="showAddPlan = !showAddPlan">
+            {{ showAddPlan ? '收起表单' : '+ 新建攒钱计划' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 月度结余一键分配面板 -->
+      <div v-if="showAllocator" class="add-plan-box" style="border-color: var(--accent);">
+        <div class="section-head" style="margin-bottom: 10px;">
+          <div>
+            <strong style="font-size: 14px;">💰 将本月预计结余存进你的心愿计划</strong>
+            <div class="hint">本月可用结余约 ¥{{ Math.max(0, Math.round(projectedSaving)) }}，可平均分摊或微调各计划分配金额</div>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="btn btn-sm" @click="autoEvenAllocate">均分给未完成计划</button>
+            <button class="btn btn-sm" @click="showAllocator = false">取消</button>
+          </div>
+        </div>
+        <div style="display: grid; gap: 8px;">
+          <div v-for="plan in pendingPlans" :key="'alloc-' + plan.id" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span>{{ plan.icon || '🌟' }} <strong>{{ plan.name }}</strong> <span class="hint">（还差 ¥{{ formatFen(Math.max(0, plan.targetAmount - plan.savedAmount)) }}）</span></span>
+            <input type="number" step="50" min="0" class="input" style="width: 130px;" v-model.number="allocMap[plan.id]" />
+          </div>
+        </div>
+        <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <span class="hint">本次合计存入：<strong style="color: var(--accent);">¥{{ formatFen(totalAllocatedNow) }}</strong></span>
+          <button class="btn btn-primary btn-sm" @click="commitSurplusAllocate">✓ 确认存入这些计划</button>
+        </div>
       </div>
 
       <!-- 新建计划表单 -->
@@ -275,20 +355,32 @@ import { ref, computed } from 'vue'
 const props = defineProps({
   config: { type: Object, required: true },
   liveProjectedIncome: { type: Number, default: 0 },
-  currentMonthKey: { type: String, required: true }
+  currentMonthKey: { type: String, required: true },
+  privacyMode: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['save', 'celebrate'])
 
 const budget = computed(() => props.config.budgetConfig)
 const plans = computed(() => props.config.savingsPlans || [])
+const pendingPlans = computed(() => plans.value.filter(p => Number(p.savedAmount || 0) < Number(p.targetAmount || 0)))
 const ledgers = computed(() => props.config.monthlyLedgers || [])
 
+const monthExtraTxs = computed(() =>
+  (props.config.extraTransactions || []).filter(t => t.monthKey === props.currentMonthKey)
+)
+const monthExtraIncome = computed(() =>
+  monthExtraTxs.value.filter(t => t.type === 'income').reduce((s, t) => s + Math.max(0, Number(t.amount || 0)), 0)
+)
+const monthExtraExpense = computed(() =>
+  monthExtraTxs.value.filter(t => t.type !== 'income').reduce((s, t) => s + Math.max(0, Number(t.amount || 0)), 0)
+)
+
 const effectiveIncome = computed(() =>
-  budget.value.useLiveIncome ? Number(props.liveProjectedIncome || 0) : Number(budget.value.manualMonthlyIncome || 0)
+  (budget.value.useLiveIncome ? Number(props.liveProjectedIncome || 0) : Number(budget.value.manualMonthlyIncome || 0)) + monthExtraIncome.value
 )
 const totalExpense = computed(() =>
-  (budget.value.expenses || []).reduce((sum, e) => sum + Math.max(0, Number(e.amount || 0)), 0)
+  (budget.value.expenses || []).reduce((sum, e) => sum + Math.max(0, Number(e.amount || 0)), 0) + monthExtraExpense.value
 )
 const projectedSaving = computed(() => effectiveIncome.value - totalExpense.value)
 const isTargetAchieved = computed(() => projectedSaving.value >= Number(budget.value.targetMonthlySaving || 0))
@@ -303,6 +395,12 @@ const totalLedgerSaved = computed(() => ledgers.value.reduce((s, l) => s + Numbe
 
 const showAddPlan = ref(false)
 const newPlan = ref({ icon: '🏖️', name: '', targetAmount: 5000, savedAmount: 0 })
+const newTx = ref({ type: 'expense', icon: '☕', note: '', amount: '' })
+const showAllocator = ref(false)
+const allocMap = ref({})
+const totalAllocatedNow = computed(() =>
+  pendingPlans.value.reduce((sum, p) => sum + Math.max(0, Number(allocMap.value[p.id] || 0)), 0)
+)
 
 function formatFen(val) {
   return (Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100).toFixed(2)
@@ -428,6 +526,74 @@ function depositPlan(plan, delta) {
   }
   emit('save')
 }
+
+function addExtraTx() {
+  const amt = Number(newTx.value.amount)
+  if (!amt || amt <= 0) return
+  if (!props.config.extraTransactions) props.config.extraTransactions = []
+  const now = new Date()
+  const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  props.config.extraTransactions.unshift({
+    id: 'tx_' + Date.now(),
+    dateKey: dk,
+    monthKey: props.currentMonthKey,
+    type: newTx.value.type,
+    icon: newTx.value.icon || '☕',
+    note: (newTx.value.note || '').trim() || (newTx.value.type === 'income' ? '临时外快' : '随手支出'),
+    amount: amt
+  })
+  newTx.value.note = ''
+  newTx.value.amount = ''
+  emit('save')
+}
+
+function removeExtraTx(id) {
+  const list = props.config.extraTransactions || []
+  const idx = list.findIndex(x => x.id === id)
+  if (idx >= 0) {
+    list.splice(idx, 1)
+    emit('save')
+  }
+}
+
+function autoEvenAllocate() {
+  const surplus = Math.max(0, Math.round(projectedSaving.value))
+  const list = pendingPlans.value
+  const map = {}
+  if (list.length > 0 && surplus > 0) {
+    const each = Math.floor(surplus / list.length)
+    let rem = surplus - each * list.length
+    for (const p of list) {
+      const gap = Math.max(0, Math.round(p.targetAmount - p.savedAmount))
+      const add = Math.min(gap, each + (rem > 0 ? 1 : 0))
+      if (rem > 0) rem--
+      map[p.id] = add
+    }
+  }
+  allocMap.value = map
+}
+
+function openSurplusAllocator() {
+  showAllocator.value = !showAllocator.value
+  if (showAllocator.value) autoEvenAllocate()
+}
+
+function commitSurplusAllocate() {
+  let celebratedPlan = null
+  for (const p of pendingPlans.value) {
+    const add = Math.max(0, Number(allocMap.value[p.id] || 0))
+    if (add <= 0) continue
+    const wasDone = p.savedAmount >= p.targetAmount
+    p.savedAmount = Number(p.savedAmount || 0) + add
+    if (p.savedAmount >= p.targetAmount && (!wasDone || !p.celebrated)) {
+      p.celebrated = true
+      celebratedPlan = p
+    }
+  }
+  showAllocator.value = false
+  emit('save')
+  if (celebratedPlan) triggerPlanCelebrate(celebratedPlan)
+}
 </script>
 
 <style scoped>
@@ -451,6 +617,12 @@ function depositPlan(plan, delta) {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+.quick-tx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 .dot {
   width: 9px;

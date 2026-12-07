@@ -12,6 +12,7 @@ namespace SalaryTrackerDesktop
     public sealed class MainForm : Form
     {
         private const int HotKeyToggleId = 1001;
+        private const int HotKeyPrivacyId = 1002;
 
         private readonly AppSettings _settings;
         private readonly BackendLauncher _backendLauncher;
@@ -27,12 +28,20 @@ namespace SalaryTrackerDesktop
         private ToolStripMenuItem _miModeWallpaper;
         private ToolStripMenuItem _miModeNormal;
         private ToolStripMenuItem _miTaskbarWidget;
+        private ToolStripMenuItem _miDockRight;
+        private ToolStripMenuItem _miDockLeft;
+        private ToolStripMenuItem _miDockCenterLeft;
+        private ToolStripMenuItem _miPrivacyMode;
+        private ToolStripMenuItem _miEcoMode;
         private ToolStripMenuItem _miAutoStart;
 
         private bool _isTemporarilyRaised;
         private bool _exitingExplicitly;
         private bool _webReady;
         private bool _balloonShown;
+        private bool _lastPrivacyMode;
+        private bool _lastEcoMode;
+        private bool _lastPowerOccluded;
         private string _startUrl;
 
         public MainForm(AppSettings settings)
@@ -46,7 +55,7 @@ namespace SalaryTrackerDesktop
             Icon = AppIconHelper.CreateManagedAppIcon(48);
 
             _menu = BuildContextMenu();
-            _taskbarWidget = new TaskbarWidgetForm(_menu, _settings.TaskbarCustomX, _settings.ShowTaskbarWidget);
+            _taskbarWidget = new TaskbarWidgetForm(_menu, _settings.TaskbarDockMode, _settings.TaskbarCustomX, _settings.ShowTaskbarWidget);
             _taskbarWidget.ToggleMainRequested += OnToggleFrontRequested;
             _taskbarWidget.CustomPositionCommitted += OnTaskbarCustomXCommitted;
 
@@ -63,7 +72,7 @@ namespace SalaryTrackerDesktop
             Controls.Add(_webView);
 
             _wallpaperGuardTimer = new Timer();
-            _wallpaperGuardTimer.Interval = 4000;
+            _wallpaperGuardTimer.Interval = 2500;
             _wallpaperGuardTimer.Tick += OnWallpaperGuardTick;
             _wallpaperGuardTimer.Start();
 
@@ -96,13 +105,28 @@ namespace SalaryTrackerDesktop
             menu.Items.Add(pageRoot);
 
             menu.Items.Add(new ToolStripMenuItem("📐 调整表盘位置与大小", null, delegate { CallWebAction("toggleLayoutEdit", null, true); }));
+            menu.Items.Add(new ToolStripMenuItem("➡️ 躲开左侧桌面图标布局", null, delegate { CallWebAction("applyAvoidLeftLayout", null, false); }));
             menu.Items.Add(new ToolStripMenuItem("🎨 换下一张壁纸", null, delegate { CallWebAction("nextWallpaper", null, false); }));
             menu.Items.Add(new ToolStripMenuItem("☀️ 打开今日签到 (+20元)", null, delegate { CallWebAction("openCheckIn", null, true); }));
             menu.Items.Add(new ToolStripSeparator());
 
+            _miPrivacyMode = new ToolStripMenuItem("🙈 隐私打码模式 / 老板键 (Alt+Shift+P)", null, delegate { CallWebAction("togglePrivacy", null, false); });
+            menu.Items.Add(_miPrivacyMode);
+            _miEcoMode = new ToolStripMenuItem("🔋 省电降帧模式", null, delegate { CallWebAction("toggleEcoMode", null, false); });
+            menu.Items.Add(_miEcoMode);
+
             _miTaskbarWidget = new ToolStripMenuItem("📊 显示底部任务栏实时小条", null, OnToggleTaskbarWidget);
             menu.Items.Add(_miTaskbarWidget);
-            menu.Items.Add(new ToolStripMenuItem("↔️ 任务栏小条复位到右侧", null, OnResetTaskbarWidgetPos));
+
+            ToolStripMenuItem dockRoot = new ToolStripMenuItem("↔️ 任务栏小条停靠位置");
+            _miDockRight = new ToolStripMenuItem("靠右停靠（默认）", null, delegate { SetTaskbarDockMode("right"); });
+            _miDockLeft = new ToolStripMenuItem("靠左停靠", null, delegate { SetTaskbarDockMode("left"); });
+            _miDockCenterLeft = new ToolStripMenuItem("居中偏左", null, delegate { SetTaskbarDockMode("center_left"); });
+            dockRoot.DropDownItems.Add(_miDockRight);
+            dockRoot.DropDownItems.Add(_miDockLeft);
+            dockRoot.DropDownItems.Add(_miDockCenterLeft);
+            menu.Items.Add(dockRoot);
+
             _miAutoStart = new ToolStripMenuItem("🚀 开机自动启动", null, OnToggleAutoStart);
             menu.Items.Add(_miAutoStart);
             menu.Items.Add(new ToolStripSeparator());
@@ -183,15 +207,26 @@ namespace SalaryTrackerDesktop
                     snap.CheckedIn = GetBool(msg, "checkedIn", false);
                     snap.IsWorkDay = GetBool(msg, "isWorkDay", true);
                     snap.ActivePage = GetString(msg, "activePage", "today");
+                    snap.PrivacyMode = GetBool(msg, "privacyMode", false);
+                    snap.EcoMode = GetBool(msg, "ecoMode", false);
                     snap.AccentColor = GetString(msg, "accentColor", "#38bdf8");
                     snap.SecondaryColor = GetString(msg, "secondaryColor", "#6366f1");
                     snap.IsLight = GetBool(msg, "isLight", false);
                     snap.SkinName = GetString(msg, "skinName", "");
 
+                    if (snap.PrivacyMode != _lastPrivacyMode || snap.EcoMode != _lastEcoMode)
+                    {
+                        _lastPrivacyMode = snap.PrivacyMode;
+                        _lastEcoMode = snap.EcoMode;
+                        RefreshMenuChecks();
+                    }
+
                     _taskbarWidget.UpdateTelemetry(snap);
 
-                    string trayText = string.Format("今日 ¥{0:F2} | 本月 ¥{1:F0}\n{2} {3}",
-                        snap.TodayEarned, snap.MonthEarned, snap.StatusText, snap.CountdownDigits);
+                    string trayText = snap.PrivacyMode
+                        ? string.Format("实时工资看板（隐私模式）\n{0} {1}", snap.StatusText, snap.CountdownDigits)
+                        : string.Format("今日 ¥{0:F2} | 本月 ¥{1:F0}\n{2} {3}",
+                            snap.TodayEarned, snap.MonthEarned, snap.StatusText, snap.CountdownDigits);
                     if (trayText.Length > 63)
                     {
                         trayText = trayText.Substring(0, 63);
@@ -345,10 +380,30 @@ namespace SalaryTrackerDesktop
 
         private void OnWallpaperGuardTick(object sender, EventArgs e)
         {
-            if (_exitingExplicitly || _isTemporarilyRaised || !IsHandleCreated) return;
-            if (_settings.WindowMode == AppSettings.ModeWallpaperLayer && !DesktopEmbedder.IsAttachedToDesktop(this))
+            if (_exitingExplicitly || !IsHandleCreated) return;
+            if (!_isTemporarilyRaised && _settings.WindowMode == AppSettings.ModeWallpaperLayer && !DesktopEmbedder.IsAttachedToDesktop(this))
             {
                 DesktopEmbedder.ApplyWallpaperLayerMode(this);
+            }
+
+            bool shouldPause = !_isTemporarilyRaised &&
+                               (_settings.WindowMode == AppSettings.ModeWallpaperLayer || _settings.WindowMode == AppSettings.ModeDesktopInteractive) &&
+                               DesktopEmbedder.IsDesktopOccluded(Handle, _taskbarWidget.IsHandleCreated ? _taskbarWidget.Handle : IntPtr.Zero);
+            if (shouldPause != _lastPowerOccluded)
+            {
+                _lastPowerOccluded = shouldPause;
+                if (_webReady && _webView != null && _webView.CoreWebView2 != null)
+                {
+                    try
+                    {
+                        string sc = string.Format("window.__salaryDesktopAction && window.__salaryDesktopAction('setPowerPause', {0});",
+                            shouldPause ? "true" : "false");
+                        _webView.CoreWebView2.ExecuteScriptAsync(sc);
+                    }
+                    catch
+                    {
+                    }
+                }
             }
         }
 
@@ -358,6 +413,7 @@ namespace SalaryTrackerDesktop
             try
             {
                 DesktopEmbedder.RegisterHotKey(Handle, HotKeyToggleId, DesktopEmbedder.MOD_ALT | DesktopEmbedder.MOD_SHIFT, (uint)Keys.W);
+                DesktopEmbedder.RegisterHotKey(Handle, HotKeyPrivacyId, DesktopEmbedder.MOD_ALT | DesktopEmbedder.MOD_SHIFT, (uint)Keys.P);
             }
             catch
             {
@@ -368,7 +424,11 @@ namespace SalaryTrackerDesktop
         {
             try
             {
-                if (IsHandleCreated) DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+                if (IsHandleCreated)
+                {
+                    DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+                    DesktopEmbedder.UnregisterHotKey(Handle, HotKeyPrivacyId);
+                }
             }
             catch
             {
@@ -417,17 +477,24 @@ namespace SalaryTrackerDesktop
             SyncClientStateToWeb();
         }
 
-        private void OnResetTaskbarWidgetPos(object sender, EventArgs e)
+        private void SetTaskbarDockMode(string mode)
         {
-            _settings.TaskbarCustomX = -1;
+            _settings.TaskbarDockMode = mode;
+            if (mode != "custom")
+            {
+                _settings.TaskbarCustomX = -1;
+            }
             _settings.Save();
-            _taskbarWidget.SetCustomX(-1);
+            _taskbarWidget.SetDockMode(mode, _settings.TaskbarCustomX);
+            RefreshMenuChecks();
         }
 
         private void OnTaskbarCustomXCommitted(int x)
         {
             _settings.TaskbarCustomX = x;
+            _settings.TaskbarDockMode = "custom";
             _settings.Save();
+            RefreshMenuChecks();
         }
 
         private void OnToggleAutoStart(object sender, EventArgs e)
@@ -444,6 +511,11 @@ namespace SalaryTrackerDesktop
             _miModeWallpaper.Checked = _settings.WindowMode == AppSettings.ModeWallpaperLayer;
             _miModeNormal.Checked = _settings.WindowMode == AppSettings.ModeNormalWindow;
             _miTaskbarWidget.Checked = _settings.ShowTaskbarWidget;
+            _miDockRight.Checked = _settings.TaskbarDockMode == "right";
+            _miDockLeft.Checked = _settings.TaskbarDockMode == "left";
+            _miDockCenterLeft.Checked = _settings.TaskbarDockMode == "center_left";
+            _miPrivacyMode.Checked = _lastPrivacyMode;
+            _miEcoMode.Checked = _lastEcoMode;
             _miAutoStart.Checked = AppSettings.IsAutoStartEnabled();
 
             if (_settings.WindowMode == AppSettings.ModeNormalWindow)
@@ -460,10 +532,19 @@ namespace SalaryTrackerDesktop
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == DesktopEmbedder.WM_HOTKEY && m.WParam.ToInt32() == HotKeyToggleId)
+            if (m.Msg == DesktopEmbedder.WM_HOTKEY)
             {
-                OnToggleFrontRequested(this, EventArgs.Empty);
-                return;
+                int id = m.WParam.ToInt32();
+                if (id == HotKeyToggleId)
+                {
+                    OnToggleFrontRequested(this, EventArgs.Empty);
+                    return;
+                }
+                if (id == HotKeyPrivacyId)
+                {
+                    CallWebAction("togglePrivacy", null, false);
+                    return;
+                }
             }
             if (m.Msg == DesktopEmbedder.WM_WINDOWPOSCHANGING &&
                 _settings.WindowMode == AppSettings.ModeDesktopInteractive &&
@@ -510,7 +591,11 @@ namespace SalaryTrackerDesktop
             {
                 _wallpaperGuardTimer.Stop();
                 _wallpaperGuardTimer.Dispose();
-                if (IsHandleCreated) DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+                if (IsHandleCreated)
+                {
+                    DesktopEmbedder.UnregisterHotKey(Handle, HotKeyToggleId);
+                    DesktopEmbedder.UnregisterHotKey(Handle, HotKeyPrivacyId);
+                }
             }
             catch
             {

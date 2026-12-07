@@ -1,5 +1,6 @@
 package com.salary.tracker.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.salary.tracker.model.SalaryConfig;
@@ -26,8 +27,24 @@ public class SalaryService {
     public static final ZoneId BEIJING_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private final ObjectMapper objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private final File storageFile = new File("data/salary-config.json");
+
+    private static final Set<String> CN_2026_HOLIDAYS = new HashSet<>(Arrays.asList(
+            "2026-01-01", "2026-01-02", "2026-01-03",
+            "2026-02-15", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23",
+            "2026-04-04", "2026-04-05", "2026-04-06",
+            "2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05",
+            "2026-06-19", "2026-06-20", "2026-06-21",
+            "2026-09-25", "2026-09-26", "2026-09-27",
+            "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-07"
+    ));
+
+    private static final Set<String> CN_2026_MAKEUP_WORKDAYS = new HashSet<>(Arrays.asList(
+            "2026-01-04", "2026-02-14", "2026-02-28", "2026-05-09", "2026-09-20", "2026-10-10"
+    ));
 
     private SalaryConfig config;
 
@@ -170,20 +187,22 @@ public class SalaryService {
         String key = date.format(DATE_FMT);
         String override = cfg.getDayOverrides().get(key);
         if ("off".equals(override)) return false;
+        if ("work".equals(override) || "ot_15".equals(override) || "ot_20".equals(override) || "paid_leave".equals(override)) {
+            return true;
+        }
+        if (cfg.isHolidayAutoEnabled()) {
+            if (CN_2026_HOLIDAYS.contains(key)) return false;
+            if (CN_2026_MAKEUP_WORKDAYS.contains(key)) return true;
+        }
 
         int wd = date.getDayOfWeek().getValue() % 7; // 周日=0, 周一=1 ... 周六=6
         List<TimeSlot> slots = cfg.getSchedules().getOrDefault(wd, Collections.emptyList());
         boolean hasValidSlot = hasValidSlot(slots);
 
-        if (wd == 6 && !"work".equals(override)) {
-            if (!isBigWeek(date, cfg)) {
-                return false;
-            }
+        if (wd == 6 && !isBigWeek(date, cfg)) {
+            return false;
         }
 
-        if ("work".equals(override)) {
-            return true;
-        }
         return hasValidSlot;
     }
 
@@ -255,6 +274,12 @@ public class SalaryService {
         c.setCustomWallpaperUrls(new ArrayList<>());
         c.setSoundEnabled(true);
         c.setDialLayout(new SalaryConfig.DialLayout());
+        c.setPrivacyMode(false);
+        c.setEcoMode(false);
+        c.setHolidayAutoEnabled(true);
+        c.setOffWorkSummaryEnabled(true);
+        c.setHydrateReminderMin(60);
+        c.setExtraTransactions(new ArrayList<>());
 
         // 自动为本月1号至昨天的全部历史工作日补齐签到奖励（今天保留未签到以触发签到弹窗）
         LocalDate firstDay = today.withDayOfMonth(1);
@@ -288,6 +313,8 @@ public class SalaryService {
         if (cfg.getMonthlyLedgers() == null) cfg.setMonthlyLedgers(new ArrayList<>());
         if (cfg.getSavingsPlans() == null) cfg.setSavingsPlans(createDefaultSavingsPlans());
         if (cfg.getCustomWallpaperUrls() == null) cfg.setCustomWallpaperUrls(new ArrayList<>());
+        if (cfg.getExtraTransactions() == null) cfg.setExtraTransactions(new ArrayList<>());
+        if (cfg.getHydrateReminderMin() < 0) cfg.setHydrateReminderMin(60);
         if (cfg.getDialLayout() == null) cfg.setDialLayout(new SalaryConfig.DialLayout());
         if (cfg.getDialLayout().getSalaryDial() == null) cfg.getDialLayout().setSalaryDial(new SalaryConfig.DialRect(4.0, 14.0, 1.0));
         if (cfg.getDialLayout().getOffWorkDial() == null) cfg.getDialLayout().setOffWorkDial(new SalaryConfig.DialRect(66.0, 14.0, 1.0));

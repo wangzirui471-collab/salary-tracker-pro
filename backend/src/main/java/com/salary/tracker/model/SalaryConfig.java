@@ -1,10 +1,12 @@
 package com.salary.tracker.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class SalaryConfig {
 
     public static class TimeSlot {
@@ -215,6 +217,44 @@ public class SalaryConfig {
         public void setUrl(String url) { this.url = url; }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExtraTransaction {
+        private String id;
+        private String dateKey;
+        private String monthKey;
+        private String type = "expense";
+        private String icon = "☕";
+        private String note = "";
+        private double amount;
+
+        public ExtraTransaction() {}
+
+        public ExtraTransaction(String id, String dateKey, String monthKey, String type, String icon, String note, double amount) {
+            this.id = id;
+            this.dateKey = dateKey;
+            this.monthKey = monthKey;
+            this.type = type;
+            this.icon = icon;
+            this.note = note;
+            this.amount = amount;
+        }
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getDateKey() { return dateKey; }
+        public void setDateKey(String dateKey) { this.dateKey = dateKey; }
+        public String getMonthKey() { return monthKey; }
+        public void setMonthKey(String monthKey) { this.monthKey = monthKey; }
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public String getIcon() { return icon; }
+        public void setIcon(String icon) { this.icon = icon; }
+        public String getNote() { return note; }
+        public void setNote(String note) { this.note = note; }
+        public double getAmount() { return amount; }
+        public void setAmount(double amount) { this.amount = amount; }
+    }
+
     public static class IncentiveItem {
         private double amount;
         private String icon;
@@ -315,6 +355,12 @@ public class SalaryConfig {
     private List<CustomWallpaperItem> customWallpaperUrls = new ArrayList<>();
     private boolean soundEnabled = true;
     private DialLayout dialLayout = new DialLayout();
+    private boolean privacyMode = false;
+    private boolean ecoMode = false;
+    private boolean holidayAutoEnabled = true;
+    private boolean offWorkSummaryEnabled = true;
+    private int hydrateReminderMin = 60;
+    private List<ExtraTransaction> extraTransactions = new ArrayList<>();
 
     public String getPayMode() { return payMode; }
     public void setPayMode(String payMode) { this.payMode = payMode; }
@@ -374,6 +420,18 @@ public class SalaryConfig {
     public void setSoundEnabled(boolean soundEnabled) { this.soundEnabled = soundEnabled; }
     public DialLayout getDialLayout() { return dialLayout; }
     public void setDialLayout(DialLayout dialLayout) { this.dialLayout = dialLayout; }
+    public boolean isPrivacyMode() { return privacyMode; }
+    public void setPrivacyMode(boolean privacyMode) { this.privacyMode = privacyMode; }
+    public boolean isEcoMode() { return ecoMode; }
+    public void setEcoMode(boolean ecoMode) { this.ecoMode = ecoMode; }
+    public boolean isHolidayAutoEnabled() { return holidayAutoEnabled; }
+    public void setHolidayAutoEnabled(boolean holidayAutoEnabled) { this.holidayAutoEnabled = holidayAutoEnabled; }
+    public boolean isOffWorkSummaryEnabled() { return offWorkSummaryEnabled; }
+    public void setOffWorkSummaryEnabled(boolean offWorkSummaryEnabled) { this.offWorkSummaryEnabled = offWorkSummaryEnabled; }
+    public int getHydrateReminderMin() { return hydrateReminderMin; }
+    public void setHydrateReminderMin(int hydrateReminderMin) { this.hydrateReminderMin = hydrateReminderMin; }
+    public List<ExtraTransaction> getExtraTransactions() { return extraTransactions; }
+    public void setExtraTransactions(List<ExtraTransaction> extraTransactions) { this.extraTransactions = extraTransactions; }
 
     public static List<TimeSlot> copySlots(List<TimeSlot> src) {
         List<TimeSlot> res = new ArrayList<>();

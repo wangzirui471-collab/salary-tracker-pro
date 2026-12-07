@@ -21,6 +21,8 @@ namespace SalaryTrackerDesktop
         public string AccentColor;
         public string SecondaryColor;
         public bool IsLight;
+        public bool PrivacyMode;
+        public bool EcoMode;
         public string SkinName;
 
         public TelemetrySnapshot()
@@ -48,6 +50,7 @@ namespace SalaryTrackerDesktop
         private int _dragStartWindowX;
         private bool _hovered;
         private int _customX;
+        private string _dockMode;
         private bool _enabledVisible;
         private Rectangle _lastTaskbarRect;
         private Rectangle _lastNotifyRect;
@@ -55,10 +58,11 @@ namespace SalaryTrackerDesktop
         public event EventHandler ToggleMainRequested;
         public event Action<int> CustomPositionCommitted;
 
-        public TaskbarWidgetForm(ContextMenuStrip sharedMenu, int customX, bool visibleOnStart)
+        public TaskbarWidgetForm(ContextMenuStrip sharedMenu, string dockMode, int customX, bool visibleOnStart)
         {
             _data = new TelemetrySnapshot();
             _contextMenu = sharedMenu;
+            _dockMode = string.IsNullOrEmpty(dockMode) ? "right" : dockMode;
             _customX = customX;
             _enabledVisible = visibleOnStart;
 
@@ -118,6 +122,17 @@ namespace SalaryTrackerDesktop
         public void SetCustomX(int customX)
         {
             _customX = customX;
+            if (customX < 0 && _dockMode == "custom")
+            {
+                _dockMode = "right";
+            }
+            RepositionToTaskbar(true);
+        }
+
+        public void SetDockMode(string dockMode, int customX)
+        {
+            _dockMode = string.IsNullOrEmpty(dockMode) ? "right" : dockMode;
+            _customX = customX;
             RepositionToTaskbar(true);
         }
 
@@ -129,11 +144,23 @@ namespace SalaryTrackerDesktop
             {
                 Invalidate();
             }
-            string tip = string.Format(
-                "今日已赚 ¥{0:F2} / 目标 ¥{1:F2}\n本月已赚 ¥{2:F2}\n{3}: {4}\n左键单击：呼出或贴回看板｜按住可左右拖动｜右键：菜单",
-                _data.TodayEarned, _data.TodayTarget, _data.MonthEarned,
-                string.IsNullOrEmpty(_data.CountdownLabel) ? _data.StatusText : _data.CountdownLabel,
-                _data.CountdownDigits);
+            string tip;
+            if (_data.PrivacyMode)
+            {
+                tip = string.Format(
+                    "实时工资看板（隐私打码模式）\n当前进度：{0:F1}% · {1} {2}\n左键单击：呼出或贴回看板｜按住可左右拖动｜右键：菜单",
+                    _data.ProgressPct,
+                    string.IsNullOrEmpty(_data.CountdownLabel) ? _data.StatusText : _data.CountdownLabel,
+                    _data.CountdownDigits);
+            }
+            else
+            {
+                tip = string.Format(
+                    "今日已赚 ¥{0:F2} / 目标 ¥{1:F2}\n本月已赚 ¥{2:F2}\n{3}: {4}\n左键单击：呼出或贴回看板｜按住可左右拖动｜右键：菜单",
+                    _data.TodayEarned, _data.TodayTarget, _data.MonthEarned,
+                    string.IsNullOrEmpty(_data.CountdownLabel) ? _data.StatusText : _data.CountdownLabel,
+                    _data.CountdownDigits);
+            }
             if (_toolTip.GetToolTip(this) != tip)
             {
                 _toolTip.SetToolTip(this, tip);
@@ -202,9 +229,17 @@ namespace SalaryTrackerDesktop
             int w = (int)(228 * scale);
 
             int x;
-            if (_customX >= 0)
+            if (_dockMode == "custom" && _customX >= 0)
             {
                 x = Math.Max(taskbarRect.Left + 8, Math.Min(_customX, taskbarRect.Right - w - 8));
+            }
+            else if (_dockMode == "left")
+            {
+                x = taskbarRect.Left + (int)(168 * scale);
+            }
+            else if (_dockMode == "center_left")
+            {
+                x = taskbarRect.Left + Math.Max((int)(180 * scale), taskbarRect.Width / 4 - w / 2);
             }
             else if (notifyRect.Width > 0 && notifyRect.Left > taskbarRect.Left + 120)
             {
@@ -301,6 +336,7 @@ namespace SalaryTrackerDesktop
             if (_movedEnough)
             {
                 _customX = Left;
+                _dockMode = "custom";
                 if (CustomPositionCommitted != null)
                 {
                     CustomPositionCommitted(_customX);
@@ -372,7 +408,7 @@ namespace SalaryTrackerDesktop
             int textRight = Width - (int)(8 * scale);
             int textW = Math.Max(40, textRight - textLeft);
 
-            string moneyText = string.Format("¥{0:F2}", _data.TodayEarned);
+            string moneyText = _data.PrivacyMode ? "专注模式" : string.Format("¥{0:F2}", _data.TodayEarned);
             string rightMain = _data.IsWorkDay ? _data.CountdownDigits : "今日休息";
             if (string.IsNullOrEmpty(rightMain)) rightMain = "--:--:--";
 

@@ -18,11 +18,24 @@
     <div class="bg-overlay" :style="{ '--bg-overlay-alpha': config?.skinConfig?.bgOverlayOpacity ?? 0 }"></div>
   </div>
 
-  <!-- 顶部温和里程碑解锁提醒气泡（不打断工作） -->
+  <!-- 顶部温和里程碑解锁提醒 / 久坐喝水提醒气泡（不打断工作） -->
   <div v-if="milestoneToast" class="milestone-toast" :style="themeCssVars">
-    <span>{{ milestoneToast.icon }} 解锁激励：赚到 ¥{{ milestoneToast.amount }}，{{ milestoneToast.text }}</span>
+    <span>{{ milestoneToast.icon }} 解锁激励：{{ config?.privacyMode ? '' : `赚到 ¥${milestoneToast.amount}，` }}{{ milestoneToast.text }}</span>
     <button class="btn btn-primary btn-sm" @click="openGoalCelebration(milestoneToast); milestoneToast = null">庆祝解压</button>
     <button class="btn btn-sm" @click="milestoneToast = null">×</button>
+  </div>
+  <div v-else-if="hydrateToast" class="milestone-toast" :style="themeCssVars">
+    <span>💧 工作辛苦啦！起来喝口水、伸个懒腰吧（今日已打卡 {{ hydratedCountToday }} 杯）</span>
+    <button class="btn btn-primary btn-sm" @click="confirmHydrated">💧 喝完啦</button>
+    <button class="btn btn-sm" @click="hydrateToast = false">稍后</button>
+  </div>
+
+  <!-- 带薪放松 / 摸鱼实时计费条（点开即显示，结束弹出轻松小彩蛋） -->
+  <div v-if="paidBreakActive && loaded" class="glass-card break-floating-pill" :style="themeCssVars">
+    <span>{{ paidBreakPreset.icon }} {{ paidBreakPreset.label }}</span>
+    <strong style="font-family: monospace; color: var(--accent);">{{ formatDurationMs(paidBreakElapsedMs, false) }}</strong>
+    <span class="hint">白赚 {{ config?.privacyMode ? '¥***.**' : `¥${formatFen(paidBreakEarned)}` }}</span>
+    <button class="btn btn-primary btn-sm" @click="finishPaidBreak">回到工位</button>
   </div>
 
   <!-- 治愈系庆祝与深呼吸解压弹窗 -->
@@ -41,11 +54,50 @@
   <!-- 纯享壁纸模式：只留极小悬浮数字与恢复按钮，全屏欣赏高清壁纸 -->
   <div v-if="pureWallpaperMode && loaded" class="glass-card pure-wallpaper-bar" :style="themeCssVars">
     <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
-    <span style="font-family: monospace; font-weight: 800; color: var(--accent);">今日 ¥{{ formatFen(todayEarnedTotal) }}</span>
+    <span style="font-family: monospace; font-weight: 800; color: var(--accent);">
+      今日 {{ config?.privacyMode ? '¥***.**' : `¥${formatFen(todayEarnedTotal)}` }}
+    </span>
     <span class="hint">·</span>
     <span class="hint">{{ stopwatchHeadline }} {{ stopwatchDigits }}</span>
     <button class="btn btn-primary btn-sm" @click="pureWallpaperMode = false">恢复面板</button>
     <button class="btn btn-sm" @click="nextWallpaper">换张壁纸</button>
+  </div>
+
+  <!-- 单日出勤 6 态快捷设置弹窗（支持请假扣薪 / 带薪年假 / 1.5倍2倍加班） -->
+  <div v-if="editingCalendarDay" class="modal-mask" @click.self="editingCalendarDay = null">
+    <div class="modal-box" :style="themeCssVars">
+      <h3 style="font-size: 18px;">设置 {{ editingCalendarDay.dateKey }} 出勤状态</h3>
+      <p class="hint">当前状态：{{ editingCalendarDay.reason }}（系统已自动联动本月薪资和工时）</p>
+      <div class="day-mode-grid">
+        <button class="day-mode-btn" :class="{ active: !editingCalendarDay.overrideKey }" @click="setCalendarDayMode(null)">
+          <strong>🔄 按默认排班 / 节假日</strong>
+          <span class="hint">恢复按周一到周日与2026调休自动判断</span>
+        </button>
+        <button class="day-mode-btn" :class="{ active: editingCalendarDay.overrideKey === 'paid_leave' }" @click="setCalendarDayMode('paid_leave')">
+          <strong>🏖️ 带薪年假（全额照发）</strong>
+          <span class="hint">当天 100% 计入日薪与补贴</span>
+        </button>
+        <button class="day-mode-btn" :class="{ active: editingCalendarDay.overrideKey === 'off' }" @click="setCalendarDayMode('off')">
+          <strong>🚫 请假扣薪 / 休息</strong>
+          <span class="hint">当天不计上班工时与工资</span>
+        </button>
+        <button class="day-mode-btn" :class="{ active: editingCalendarDay.overrideKey === 'work' }" @click="setCalendarDayMode('work')">
+          <strong>🛠️ 正常补班 / 加班（1.0倍）</strong>
+          <span class="hint">按常规工作日工资计算</span>
+        </button>
+        <button class="day-mode-btn" :class="{ active: editingCalendarDay.overrideKey === 'ot_15' }" @click="setCalendarDayMode('ot_15')">
+          <strong>⚡ 工作日/休息加班（1.5倍）</strong>
+          <span class="hint">当天基础日薪按 1.5 倍计算</span>
+        </button>
+        <button class="day-mode-btn" :class="{ active: editingCalendarDay.overrideKey === 'ot_20' }" @click="setCalendarDayMode('ot_20')">
+          <strong>🔥 周末双倍加班（2.0倍）</strong>
+          <span class="hint">当天基础日薪按 2.0 倍计算</span>
+        </button>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button class="btn btn-sm" @click="editingCalendarDay = null">取消</button>
+      </div>
+    </div>
   </div>
 
   <!-- 工作日首次进入自动弹出的签到窗口 -->
@@ -78,18 +130,25 @@
       <BrandLogo :size="24" :accent-color="currentStyle.accent" :secondary-color="currentStyle.secondary" :animated="false" />
       <template v-if="activePage === 'today'">
         <button class="btn btn-sm" @click="toggleLayoutEdit">
-          {{ layoutEditMode ? '✓ 锁定布局' : '调整表盘' }}
+          {{ layoutEditMode ? '✓ 锁定' : '调表盘' }}
         </button>
-        <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">恢复默认</button>
+        <button v-if="layoutEditMode" class="btn btn-sm" @click="applyAvoidLeftIconsLayout" title="把双表盘移到右侧，腾出桌面左侧留给软件图标">躲图标</button>
+        <button v-if="layoutEditMode" class="btn btn-sm" @click="resetDialLayout">默认</button>
       </template>
-      <button class="btn btn-sm" @click="nextWallpaper">换壁纸</button>
+      <button class="btn btn-sm" @click="togglePrivacyMode" :title="config?.privacyMode ? '关闭隐私打码 (Alt+P)' : '开启隐私打码防偷看 (Alt+P)'">
+        {{ config?.privacyMode ? '👁️' : '🙈' }}
+      </button>
+      <button class="btn btn-sm" @click="togglePaidBreak" :title="paidBreakActive ? '结束带薪放松' : '开启带薪放松计费小彩蛋'">
+        {{ paidBreakActive ? '🛑' : '☕' }}
+      </button>
+      <button class="btn btn-sm" @click="nextWallpaper" title="换下一张壁纸">换壁纸</button>
       <button
         v-if="isWinAppMode && (winAppStatus.windowMode !== 'wallpaper_layer' || winAppStatus.isRaised)"
         class="btn btn-sm"
         @click="sendWinAppCommand('returnToWallpaper', true)"
         title="沉回电脑桌面壁纸层，桌面图标浮在上方可点击"
       >
-        📌 贴回壁纸底层
+        📌 贴回壁纸
       </button>
       <button
         v-else-if="isWinAppMode"
@@ -97,9 +156,9 @@
         @click="sendWinAppCommand('setWindowMode', 'normal_window')"
         title="切换为独立标准窗口"
       >
-        独立窗口
+        独立窗
       </button>
-      <button class="btn btn-primary btn-sm" @click="exitDesktopMode">完整顶部栏</button>
+      <button class="btn btn-primary btn-sm" @click="exitDesktopMode">完整栏</button>
     </div>
 
     <nav
@@ -135,7 +194,7 @@
         </button>
         <span v-else-if="todayIsWorkDay && checkedInToday" class="tag">✓ 已签到 +{{ formatFen(todayBonus) }}元</span>
         <span class="clock-time" style="font-size: 15px;">
-          {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span class="clock-ms">.{{ pad3(bj.ms) }}</span>
+          {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span v-if="!config?.ecoMode" class="clock-ms">.{{ pad3(bj.ms) }}</span>
         </span>
       </div>
     </div>
@@ -191,7 +250,13 @@
             >
               {{ layoutEditMode ? '✓ 锁定布局' : '调整布局' }}
             </button>
-            <button class="btn btn-sm" @click="enterDesktopMode" title="隐藏顶部菜单，适合嵌入电脑桌面壁纸软件">桌面模式</button>
+            <button class="btn btn-sm" @click="togglePrivacyMode" :title="config?.privacyMode ? '恢复显示真实金额 (Alt+P)' : '开启隐私打码防偷看 (Alt+P)'">
+              {{ config?.privacyMode ? '👁️ 已隐私' : '🙈 防偷看' }}
+            </button>
+            <button class="btn btn-sm" @click="togglePaidBreak" title="记录带薪喝水/发呆赚了多少钱">
+              {{ paidBreakActive ? '🛑 回工位' : '☕ 带薪放松' }}
+            </button>
+            <button class="btn btn-sm" @click="enterDesktopMode" title="隐藏顶部菜单，保留悬浮导航条嵌入电脑桌面">桌面模式</button>
             <button class="btn btn-sm" @click="pureWallpaperMode = true" title="隐藏面板全屏看壁纸">纯享壁纸</button>
             <button class="btn btn-sm" @click="toggleSound" :title="config.soundEnabled ? '关闭庆祝风铃声' : '开启庆祝风铃声'">
               {{ config.soundEnabled ? '🔊' : '🔇' }}
@@ -202,7 +267,7 @@
         <div class="clock-box">
           <div class="clock-date">{{ bj.year }}-{{ pad2(bj.month) }}-{{ pad2(bj.day) }} {{ dayNames[bj.weekday] }}</div>
           <div class="clock-time">
-            {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span class="clock-ms">.{{ pad3(bj.ms) }}</span>
+            {{ pad2(bj.hour) }}:{{ pad2(bj.minute) }}:{{ pad2(bj.second) }}<span v-if="!config?.ecoMode" class="clock-ms">.{{ pad3(bj.ms) }}</span>
           </div>
         </div>
       </div>
@@ -213,7 +278,8 @@
       <div style="font-size: 13px; font-weight: 700;">
         📐 自由排版模式：按住表盘顶部的拖动手柄可挪到屏幕任意位置，点 +/- 或拖动右下角 ◢ 可自由放大缩小
       </div>
-      <div style="display: flex; gap: 8px;">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-sm" @click="applyAvoidLeftIconsLayout">➡️ 躲开桌面左侧图标</button>
         <button class="btn btn-sm" @click="resetDialLayout">恢复默认位置与大小</button>
         <button class="btn btn-primary btn-sm" @click="layoutEditMode = false">✓ 锁定布局</button>
       </div>
@@ -238,7 +304,7 @@
           :today-ratio="todayRatio"
           :total-ms="todayProgress.totalMs"
           :per-second-rate="perSecondRate"
-          :elapsed-formatted="formatDurationMs(todayProgress.elapsedMs, true)"
+          :elapsed-formatted="formatDurationMs(todayProgress.elapsedMs, !config?.ecoMode)"
           :status-text="todayProgress.statusText"
           :reason="todayInfo.reason"
           :pay-mode="config.payMode"
@@ -249,6 +315,8 @@
           :beijing-ms="bj.ms"
           :accent-color="currentStyle.accent"
           :secondary-color="currentStyle.secondary"
+          :privacy-mode="Boolean(config.privacyMode)"
+          :eco-mode="Boolean(config.ecoMode)"
           @go-settings="switchPage('settings')"
           @go-month="switchPage('month')"
         />
@@ -302,34 +370,34 @@
         <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
           <span style="font-size: 24px; font-weight: 800; color: var(--accent);">¥</span>
           <span style="font-family: monospace; font-size: clamp(36px, 5vw, 52px); font-weight: 800; color: var(--accent);">
-            {{ formatFen(monthSummary.earnedNow) }}
+            {{ config.privacyMode ? '***.**' : formatFen(monthSummary.earnedNow) }}
           </span>
-          <span class="hint">本月预计总收入：¥{{ formatFen(monthSummary.projectedTotal) }}</span>
+          <span class="hint">本月预计总收入：{{ config.privacyMode ? '¥***.**' : `¥${formatFen(monthSummary.projectedTotal)}` }}</span>
         </div>
 
         <div class="grid-4">
           <div class="kpi-box">
             <div class="kpi-label">基础工资累计（含今日实时）</div>
-            <div class="kpi-val">¥{{ formatFen(monthSummary.baseEarnedNow) }}</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**' : `¥${formatFen(monthSummary.baseEarnedNow)}` }}</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">工作日签到奖金累计</div>
-            <div class="kpi-val">¥{{ formatFen(monthSummary.earnedCheckInBonus) }}</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**' : `¥${formatFen(monthSummary.earnedCheckInBonus)}` }}</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">餐补累计</div>
-            <div class="kpi-val">¥{{ formatFen(monthSummary.mealEarnedNow) }}</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**' : `¥${formatFen(monthSummary.mealEarnedNow)}` }}</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">实习补贴累计</div>
-            <div class="kpi-val">¥{{ formatFen(monthSummary.internEarnedNow) }}</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**' : `¥${formatFen(monthSummary.internEarnedNow)}` }}</div>
           </div>
         </div>
 
         <div class="grid-4" style="margin-top: 10px;">
           <div class="kpi-box">
             <div class="kpi-label">当前等效基础日薪</div>
-            <div class="kpi-val">¥{{ formatFen(effectiveBaseDailyWage) }}/天</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**/天' : `¥${formatFen(effectiveBaseDailyWage)}/天` }}</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">本月出勤 / 总工作日</div>
@@ -341,7 +409,7 @@
           </div>
           <div class="kpi-box">
             <div class="kpi-label">额外补贴 / 扣款</div>
-            <div class="kpi-val">¥{{ formatFen(config.monthAdjustment || 0) }}</div>
+            <div class="kpi-val">{{ config.privacyMode ? '¥***.**' : `¥${formatFen(config.monthAdjustment || 0)}` }}</div>
           </div>
         </div>
       </section>
@@ -350,7 +418,7 @@
         <div class="section-head">
           <div>
             <div class="section-title">{{ bj.year }}年{{ bj.month }}月 出勤与签到日历</div>
-            <div class="hint">点击格子切换上班/请假；点击格子内「✓+20 / +补签」可单独补签或取消当天签到</div>
+            <div class="hint">点击任意日期可设置请假扣薪、带薪年假或 1.5倍/2倍加班；点击格内「✓+20 / +补签」开关签到</div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn btn-primary btn-sm" @click="backfillMonthCheckIns">一键补签本月前几日</button>
@@ -398,6 +466,7 @@
       :config="config"
       :live-projected-income="monthSummary.projectedTotal"
       :current-month-key="`${bj.year}-${pad2(bj.month)}`"
+      :privacy-mode="Boolean(config.privacyMode)"
       @save="saveConfig"
       @celebrate="triggerCelebration"
     />
@@ -770,6 +839,99 @@
           </div>
         </div>
       </section>
+
+      <!-- 体验优化：隐私、省电、节假日调休与情绪陪伴 -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">隐私防护、省电运行、中国节假日与情绪陪伴</div>
+            <div class="hint">防偷看打码、桌面节能降帧、全年调休识别与下班治愈总结</div>
+          </div>
+          <button class="btn btn-sm" @click="triggerOffWorkSummaryCelebration">🎉 预览今日下班收工总结</button>
+        </div>
+
+        <div style="display: grid; gap: 10px;">
+          <div class="setting-switch-row">
+            <div>
+              <strong>🙈 隐私打码模式 / 老板键（网页 Alt+P · 客户端 Alt+Shift+P）</strong>
+              <div class="hint">开启后隐藏表盘、月总览、激励浮窗和底部任务栏具体金额，只保留进度条与下班倒计时</div>
+            </div>
+            <button class="btn btn-sm" :class="{ 'btn-primary': config.privacyMode }" @click="togglePrivacyMode">
+              {{ config.privacyMode ? '✓ 已开启隐私打码' : '未开启' }}
+            </button>
+          </div>
+
+          <div class="setting-switch-row">
+            <div>
+              <strong>🔋 省电模式（降帧运行 · 隐藏毫秒尾数）</strong>
+              <div class="hint">勾选后每秒刷新一次而不是 60 帧高刷，显著降低笔记本电量和显卡占用</div>
+            </div>
+            <button class="btn btn-sm" :class="{ 'btn-primary': config.ecoMode }" @click="toggleEcoMode">
+              {{ config.ecoMode ? '✓ 省电模式运行中' : '默认丝滑刷新' }}
+            </button>
+          </div>
+
+          <div class="setting-switch-row">
+            <div>
+              <strong>🇨🇳 自动识别 2026 年中国法定节假日与调休补班</strong>
+              <div class="hint">自动识别元旦、春节、清明、五一、端午、中秋、国庆放假及对应调休补班日</div>
+            </div>
+            <button class="btn btn-sm" :class="{ 'btn-primary': config.holidayAutoEnabled !== false }" @click="config.holidayAutoEnabled = !(config.holidayAutoEnabled !== false); saveConfig()">
+              {{ config.holidayAutoEnabled !== false ? '✓ 已开启自动识别' : '已关闭' }}
+            </button>
+          </div>
+
+          <div class="setting-switch-row">
+            <div>
+              <strong>🌙 下班时刻自动弹出温柔收工总结</strong>
+              <div class="hint">每天工作时段结束时，弹出今日已赚总额与放松寄语（每天仅温柔触发一次）</div>
+            </div>
+            <button class="btn btn-sm" :class="{ 'btn-primary': config.offWorkSummaryEnabled !== false }" @click="config.offWorkSummaryEnabled = !(config.offWorkSummaryEnabled !== false); saveConfig()">
+              {{ config.offWorkSummaryEnabled !== false ? '✓ 已开启' : '已关闭' }}
+            </button>
+          </div>
+
+          <div class="setting-switch-row">
+            <div>
+              <strong>💧 久坐喝水与伸懒腰轻提醒频率</strong>
+              <div class="hint">在上班时段按间隔温柔弹出喝水提醒，今日已打卡喝水 {{ hydratedCountToday }} 杯</div>
+            </div>
+            <select class="input" style="width: 150px;" v-model.number="config.hydrateReminderMin" @change="saveConfig">
+              <option :value="45">每 45 分钟</option>
+              <option :value="60">每 60 分钟（推荐）</option>
+              <option :value="90">每 90 分钟</option>
+              <option :value="0">关闭提醒</option>
+            </select>
+          </div>
+
+          <div class="setting-switch-row">
+            <div>
+              <strong>➡️ 桌面表盘布局快捷预设</strong>
+              <div class="hint">如果桌面上左边习惯放微信、文件夹等常用图标，点右侧一键把两块表盘移到中右侧空白区</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn-primary btn-sm" @click="applyAvoidLeftIconsLayout">一键躲开左侧图标</button>
+              <button class="btn btn-sm" @click="resetDialLayout">恢复居中对称</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 数据备份与恢复 -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">📦 数据一键备份与迁移恢复</div>
+            <div class="hint">换新电脑或重装系统前，导出一次配置文件即可完整带走你的工资设置、日历记录与攒钱账本</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-primary btn-sm" @click="exportBackupJson">⬇️ 导出备份文件</button>
+            <input ref="backupFileInput" type="file" accept=".json,application/json" style="display: none;" @change="onImportBackupJson" />
+            <button class="btn btn-sm" @click="backupFileInput?.click()">⬆️ 导入恢复备份</button>
+          </div>
+        </div>
+        <div v-if="backupTip" class="hint" style="color: var(--accent); font-weight: 700;">{{ backupTip }}</div>
+      </section>
     </main>
 
     <!-- 右下角挣钱激励悬浮卡片 -->
@@ -778,6 +940,7 @@
       :month-earned="monthSummary.earnedNow"
       :custom-daily="config.customDailyIncentives || []"
       :custom-monthly="config.customMonthlyIncentives || []"
+      :privacy-mode="Boolean(config.privacyMode)"
       @add-goal="onAddGoal"
       @remove-goal="onRemoveGoal"
       @celebrate-goal="openGoalCelebration"
@@ -790,6 +953,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { UI_STYLES } from './styles24.js'
 import { listLocalWallpapers, saveLocalWallpaperFile, deleteLocalWallpaper } from './utils/customWallpapers.js'
+import { getCnHolidayInfo } from './utils/cnHolidays.js'
 import BrandLogo from './components/BrandLogo.vue'
 import WeatherWidget from './components/WeatherWidget.vue'
 import SalaryClockDial from './components/SalaryClockDial.vue'
@@ -830,6 +994,17 @@ const newWallpaperUrl = ref('')
 const newWallpaperName = ref('')
 const customWpTip = ref('')
 
+const backupFileInput = ref(null)
+const backupTip = ref('')
+const editingCalendarDay = ref(null)
+const hydrateToast = ref(false)
+const hydratedCountToday = ref(0)
+const powerPaused = ref(false)
+const documentHidden = ref(false)
+const paidBreakActive = ref(false)
+const paidBreakStartMs = ref(0)
+const paidBreakPreset = ref({ icon: '☕', label: '接水喝茶放松中' })
+
 const todayDateKey = ref('')
 const todayIsWorkDay = ref(false)
 const checkedInToday = ref(false)
@@ -838,7 +1013,6 @@ const checkingIn = ref(false)
 
 const celebration = ref({ visible: false, icon: '🎉', badgeText: '', title: '', subtitle: '', quote: '' })
 const milestoneToast = ref(null)
-let toastTimer = null
 
 const clockOffsetMs = ref(0)
 const nowUtcMs = ref(Date.now())
@@ -849,7 +1023,10 @@ const layerAUrl = ref('')
 const layerBUrl = ref('')
 
 let rafId = null
+let ecoTimer = null
+let hydrateTimer = null
 let carouselTimer = null
+let toastTimer = null
 let telemetryTimer = null
 
 function pad2(n) { return String(n).padStart(2, '0') }
@@ -921,11 +1098,11 @@ function getScheduleHours(wd) {
 }
 
 function getEffectiveSlotsWithConfig(cfg, y, m, d) {
-  if (!cfg) return { isWorkDay: false, slots: [], reason: '加载中' }
+  if (!cfg) return { isWorkDay: false, slots: [], reason: '加载中', wageMultiplier: 0, isPaidLeave: false }
   const key = formatDateKey(y, m, d)
   const wd = getWeekdayOfDate(y, m, d)
   const override = cfg.dayOverrides?.[key]
-  if (override === 'off') return { isWorkDay: false, slots: [], reason: '请假/休息' }
+  const defaultWorkSlots = [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }]
 
   let rawSlots = (cfg.schedules?.[wd] || []).filter(s => {
     const st = parseTimeToMs(s.start)
@@ -933,20 +1110,57 @@ function getEffectiveSlotsWithConfig(cfg, y, m, d) {
     return st !== null && en !== null && en > st
   })
 
-  if (wd === 6 && override !== 'work' && !isBigWeekForConfig(cfg, y, m, d)) {
-    return { isWorkDay: false, slots: [], reason: '小周休息' }
+  const holidayInfo = cfg.holidayAutoEnabled !== false ? getCnHolidayInfo(key) : { type: null, name: '' }
+  let reason = ''
+  let isWorkDay = false
+  let wageMultiplier = 1
+  let isPaidLeave = false
+
+  if (override === 'off') {
+    return { isWorkDay: false, slots: [], reason: '请假扣薪', wageMultiplier: 0, isPaidLeave: false }
+  } else if (override === 'paid_leave') {
+    isWorkDay = true
+    isPaidLeave = true
+    wageMultiplier = 1
+    reason = '带薪年假'
+    if (rawSlots.length === 0) rawSlots = defaultWorkSlots
+  } else if (override === 'ot_15') {
+    isWorkDay = true
+    wageMultiplier = 1.5
+    reason = '1.5倍加班'
+    if (rawSlots.length === 0) rawSlots = defaultWorkSlots
+  } else if (override === 'ot_20') {
+    isWorkDay = true
+    wageMultiplier = 2.0
+    reason = '2倍加班'
+    if (rawSlots.length === 0) rawSlots = defaultWorkSlots
+  } else if (override === 'work') {
+    isWorkDay = true
+    wageMultiplier = 1
+    reason = '补班/加班'
+    if (rawSlots.length === 0) rawSlots = defaultWorkSlots
+  } else if (holidayInfo.type === 'holiday') {
+    return { isWorkDay: false, slots: [], reason: holidayInfo.name, wageMultiplier: 0, isPaidLeave: false }
+  } else if (holidayInfo.type === 'makeup') {
+    isWorkDay = true
+    wageMultiplier = 1
+    reason = holidayInfo.name
+    if (rawSlots.length === 0) rawSlots = defaultWorkSlots
+  } else if (wd === 6 && !isBigWeekForConfig(cfg, y, m, d)) {
+    return { isWorkDay: false, slots: [], reason: '小周休息', wageMultiplier: 0, isPaidLeave: false }
+  } else if (rawSlots.length === 0) {
+    return { isWorkDay: false, slots: [], reason: '休息日', wageMultiplier: 0, isPaidLeave: false }
+  } else {
+    isWorkDay = true
+    const rawHrs = rawSlots.reduce((sum, s) => sum + (parseTimeToMs(s.end) - parseTimeToMs(s.start)), 0) / 3600000
+    reason = wd === 6 ? '大周周六' : (rawHrs > 7.6 ? '加班日' : '正常班')
   }
-  if (override === 'work' && rawSlots.length === 0) {
-    rawSlots = [{ start: '09:00', end: '11:50' }, { start: '13:20', end: '18:00' }]
-  }
-  if (rawSlots.length === 0) return { isWorkDay: false, slots: [], reason: '休息日' }
 
   const slots = rawSlots
     .map(s => ({ startStr: s.start, endStr: s.end, startMs: parseTimeToMs(s.start), endMs: parseTimeToMs(s.end) }))
     .sort((a, b) => a.startMs - b.startMs)
 
-  const hrs = getTotalMs(slots) / 3600000
-  return { isWorkDay: true, slots, reason: wd === 6 ? '大周周六' : (hrs > 7.6 ? '加班日' : '正常班') }
+  return { isWorkDay, slots, reason, wageMultiplier, isPaidLeave }
 }
 
 function getEffectiveSlotsForDate(y, m, d) {
@@ -1104,14 +1318,21 @@ const segmentCountdowns = computed(() => {
 })
 
 const todayBonus = computed(() => getDateCheckInBonus(formatDateKey(bj.value.year, bj.value.month, bj.value.day)))
-const todayBaseTargetWage = computed(() => (todayInfo.value.isWorkDay ? getDayBaseTargetWage(todayProgress.value.totalMs) : 0))
+const todayBaseTargetWage = computed(() => {
+  if (!todayInfo.value.isWorkDay) return 0
+  return getDayBaseTargetWage(todayProgress.value.totalMs) * Number(todayInfo.value.wageMultiplier ?? 1)
+})
 const todayMealAllowance = computed(() => (todayInfo.value.isWorkDay ? getDailyMealAllowance() : 0))
 const todayInternSubsidy = computed(() => (todayInfo.value.isWorkDay ? getDailyInternSubsidy() : 0))
 const todayTargetTotal = computed(() => {
   if (!todayInfo.value.isWorkDay) return 0
   return todayBaseTargetWage.value + todayBonus.value + todayMealAllowance.value + todayInternSubsidy.value
 })
-const todayRatio = computed(() => (todayProgress.value.totalMs > 0 ? todayProgress.value.elapsedMs / todayProgress.value.totalMs : 0))
+const todayRatio = computed(() => {
+  if (!todayInfo.value.isWorkDay) return 0
+  if (todayInfo.value.isPaidLeave) return 1
+  return todayProgress.value.totalMs > 0 ? todayProgress.value.elapsedMs / todayProgress.value.totalMs : 0
+})
 const todayEarnedTotal = computed(() => {
   if (!todayInfo.value.isWorkDay) return 0
   return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) * todayRatio.value + todayBonus.value
@@ -1120,6 +1341,9 @@ const perSecondRate = computed(() => {
   if (todayProgress.value.totalMs <= 0) return 0
   return (todayBaseTargetWage.value + todayMealAllowance.value + todayInternSubsidy.value) / (todayProgress.value.totalMs / 1000)
 })
+
+const paidBreakElapsedMs = computed(() => (paidBreakActive.value ? Math.max(0, nowUtcMs.value - paidBreakStartMs.value) : 0))
+const paidBreakEarned = computed(() => (paidBreakElapsedMs.value / 1000) * perSecondRate.value)
 
 const monthSummary = computed(() => {
   const b = bj.value
@@ -1141,7 +1365,7 @@ const monthSummary = computed(() => {
     const info = getEffectiveSlotsForDate(b.year, b.month, d)
     const dMs = getTotalMs(info.slots)
     const dBonus = info.isWorkDay ? getDateCheckInBonus(key) : 0
-    const dBase = info.isWorkDay ? getDayBaseTargetWage(dMs) : 0
+    const dBase = info.isWorkDay ? getDayBaseTargetWage(dMs) * Number(info.wageMultiplier ?? 1) : 0
 
     if (info.isWorkDay) projectedTotal += dBase + dBonus + dailyMeal + dailyIntern
     if (d < b.day && info.isWorkDay) {
@@ -1193,8 +1417,9 @@ const calendarDays = computed(() => {
     const info = getEffectiveSlotsForDate(year, month, d)
     const totalMs = getTotalMs(info.slots)
     const bonus = info.isWorkDay ? getDateCheckInBonus(dateKey) : 0
-    const baseWage = info.isWorkDay ? getDayBaseTargetWage(totalMs) : 0
+    const baseWage = info.isWorkDay ? getDayBaseTargetWage(totalMs) * Number(info.wageMultiplier ?? 1) : 0
     const dayTotal = info.isWorkDay ? baseWage + bonus + dailyMeal + dailyIntern : 0
+    const ov = config.value?.dayOverrides?.[dateKey] || ''
     list.push({
       day: d,
       dateKey,
@@ -1203,7 +1428,8 @@ const calendarDays = computed(() => {
       reason: info.reason,
       dayTotal,
       checkedIn: bonus > 0,
-      hasOverride: Boolean(config.value?.dayOverrides?.[dateKey]),
+      hasOverride: Boolean(ov),
+      overrideKey: ov,
       isToday: d === day,
       isFuture: d > day
     })
@@ -1432,6 +1658,127 @@ function resetDialLayout() {
   saveConfig()
 }
 
+function applyAvoidLeftIconsLayout() {
+  config.value.dialLayout = {
+    customPositioned: true,
+    salaryDial: { leftPct: 35, topPct: 14, scale: 0.90 },
+    offWorkDial: { leftPct: 67, topPct: 14, scale: 0.90 }
+  }
+  layoutEditMode.value = false
+  saveConfig()
+}
+
+function togglePrivacyMode() {
+  if (!config.value) return
+  config.value.privacyMode = !config.value.privacyMode
+  saveConfig()
+  pushWinAppTelemetry()
+}
+
+function toggleEcoMode() {
+  if (!config.value) return
+  config.value.ecoMode = !config.value.ecoMode
+  saveConfig()
+  pushWinAppTelemetry()
+}
+
+function togglePaidBreak() {
+  if (!paidBreakActive.value) {
+    const presets = [
+      { icon: '☕', label: '接茶伸懒腰中' },
+      { icon: '🚶', label: '去趟洗手间散步中' },
+      { icon: '🫧', label: '深呼吸放空休息中' }
+    ]
+    paidBreakPreset.value = presets[Math.floor(Math.random() * presets.length)]
+    paidBreakStartMs.value = Date.now()
+    paidBreakActive.value = true
+  } else {
+    finishPaidBreak()
+  }
+}
+
+function finishPaidBreak() {
+  if (!paidBreakActive.value) return
+  const secs = Math.max(1, Math.round(paidBreakElapsedMs.value / 1000))
+  const earned = formatFen(paidBreakEarned.value)
+  paidBreakActive.value = false
+  triggerCelebration({
+    icon: paidBreakPreset.value.icon || '☕',
+    badgeText: '带薪喘口气小确幸',
+    title: config.value?.privacyMode
+      ? `刚刚带薪放松了 ${secs} 秒！`
+      : `刚刚带薪放松 ${secs} 秒，白赚 ¥${earned}！`,
+    subtitle: '适当离开工位喝水远眺，精力瞬间回满',
+    quote: '工作永远做不完，但好心情和健康的身体最值钱，继续稳步前进吧 ✨'
+  })
+}
+
+function confirmHydrated() {
+  hydratedCountToday.value += 1
+  hydrateToast.value = false
+}
+
+function triggerOffWorkSummaryCelebration() {
+  if (!config.value) return
+  const earnedStr = config.value.privacyMode ? '***.**' : formatFen(todayEarnedTotal.value)
+  const hrsStr = (todayProgress.value.elapsedMs / 3600000).toFixed(2)
+  triggerCelebration({
+    icon: '🌙',
+    badgeText: '今日顺利收工结算',
+    title: config.value.privacyMode
+      ? `今日 ${hrsStr} 小时班稳稳下班啦！`
+      : `辛苦啦！今日入账 ¥${earnedStr}！`,
+    subtitle: `全天累计奋斗 ${hrsStr} 小时，快去享受属于自己的自由夜生活吧`,
+    quote: '今天也把自己照顾得很好，合上电脑，把加班和烦恼都留在昨天吧 🌇'
+  })
+}
+
+function exportBackupJson() {
+  try {
+    const payload = {
+      app: 'salary-tracker-pro',
+      exportedAt: new Date().toISOString(),
+      config: config.value
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `实时工资看板备份_${todayDateKey.value || 'backup'}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    backupTip.value = '✓ 已导出完整备份文件到默认下载目录'
+  } catch {
+    backupTip.value = '导出失败，请重试'
+  }
+}
+
+function onImportBackupJson(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || '{}'))
+      const rawCfg = parsed?.config || parsed
+      if (!rawCfg || typeof rawCfg !== 'object' || (!rawCfg.schedules && !rawCfg.dailyWage && !rawCfg.monthlySalary)) {
+        backupTip.value = '⚠️ 文件格式无效，请选择本工具导出的备份文件'
+        return
+      }
+      config.value = mergeWithDefaults(rawCfg)
+      await saveConfig()
+      checkedInToday.value = Boolean(config.value.checkInRecords?.[todayDateKey.value]?.checkedIn)
+      if (currentWallpapers.value.length) applyWallpaperUrl(currentWallpapers.value[0])
+      backupTip.value = '✓ 备份恢复成功！工资设置、日历与攒钱账本已全部同步。'
+    } catch {
+      backupTip.value = '⚠️ 解析备份文件失败，请确认文件未损坏'
+    } finally {
+      e.target.value = ''
+    }
+  }
+  reader.readAsText(file)
+}
+
 function enterDesktopMode() {
   activePage.value = 'today'
   desktopMode.value = true
@@ -1476,6 +1823,8 @@ function pushWinAppTelemetry() {
       checkedIn: checkedInToday.value,
       isWorkDay: todayInfo.value.isWorkDay,
       activePage: activePage.value,
+      privacyMode: Boolean(config.value?.privacyMode),
+      ecoMode: Boolean(config.value?.ecoMode),
       accentColor: currentStyle.value?.accent || '#38bdf8',
       secondaryColor: currentStyle.value?.secondary || '#6366f1',
       isLight: Boolean(currentStyle.value?.isLight),
@@ -1532,6 +1881,12 @@ function createDefaultConfig() {
     customDailyIncentives: [],
     customMonthlyIncentives: [],
     soundEnabled: true,
+    privacyMode: false,
+    ecoMode: false,
+    holidayAutoEnabled: true,
+    offWorkSummaryEnabled: true,
+    hydrateReminderMin: 60,
+    extraTransactions: [],
     budgetConfig: {
       useLiveIncome: true,
       manualMonthlyIncome: 7000,
@@ -1595,6 +1950,7 @@ function mergeWithDefaults(parsed) {
     },
     monthlyLedgers: parsed.monthlyLedgers || def.monthlyLedgers,
     savingsPlans: parsed.savingsPlans || def.savingsPlans,
+    extraTransactions: parsed.extraTransactions || [],
     customWallpaperUrls: parsed.customWallpaperUrls || [],
     dialLayout: {
       customPositioned: Boolean(parsed.dialLayout?.customPositioned),
@@ -1792,18 +2148,123 @@ function addSlot(wd) {
 }
 function removeSlot(wd, idx) { config.value.schedules[wd].splice(idx, 1); saveConfig() }
 function toggleDayOverride(item) {
-  const cur = config.value.dayOverrides[item.dateKey]
-  if (!cur) config.value.dayOverrides[item.dateKey] = item.isWorkDay ? 'off' : 'work'
-  else if (cur === 'work') config.value.dayOverrides[item.dateKey] = 'off'
-  else delete config.value.dayOverrides[item.dateKey]
+  editingCalendarDay.value = item
+}
+
+function setCalendarDayMode(mode) {
+  const item = editingCalendarDay.value
+  if (!item) return
+  if (!mode) {
+    delete config.value.dayOverrides[item.dateKey]
+  } else {
+    config.value.dayOverrides[item.dateKey] = mode
+  }
+  editingCalendarDay.value = null
   saveConfig()
 }
+
 function clearOverrides() { config.value.dayOverrides = {}; saveConfig() }
+
+const isPowerSaveActive = computed(() => powerPaused.value || documentHidden.value || Boolean(config.value?.ecoMode))
+
+function startClockLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId)
+    rafId = null
+  }
+  if (ecoTimer) {
+    clearInterval(ecoTimer)
+    ecoTimer = null
+  }
+  if (isPowerSaveActive.value) {
+    nowUtcMs.value = Date.now()
+    ecoTimer = setInterval(() => {
+      nowUtcMs.value = Date.now()
+    }, 1000)
+  } else {
+    const loop = () => {
+      nowUtcMs.value = Date.now()
+      rafId = requestAnimationFrame(loop)
+    }
+    rafId = requestAnimationFrame(loop)
+  }
+}
+
+function restartHydrateTimer() {
+  if (hydrateTimer) {
+    clearInterval(hydrateTimer)
+    hydrateTimer = null
+  }
+  const mins = Number(config.value?.hydrateReminderMin ?? 60)
+  if (!mins || mins <= 0) return
+  hydrateTimer = setInterval(() => {
+    if (todayProgress.value.inWorkNow && !celebration.value.visible) {
+      hydrateToast.value = true
+    }
+  }, mins * 60 * 1000)
+}
+
+const liveBjDateKey = computed(() => formatDateKey(bj.value.year, bj.value.month, bj.value.day))
+
+watch(liveBjDateKey, async (newKey) => {
+  if (!loaded.value || !newKey || newKey === todayDateKey.value) return
+  todayDateKey.value = newKey
+  hydratedCountToday.value = 0
+  if (backendAvailable.value) {
+    try {
+      const res = await fetch('./api/state')
+      if (res.ok) {
+        const st = await res.json()
+        config.value = mergeWithDefaults(st.config || {})
+        todayIsWorkDay.value = st.todayIsWorkDay
+        checkedInToday.value = st.checkedInToday
+        clockOffsetMs.value = st.serverBeijingEpochMs - Date.now()
+      }
+    } catch {}
+  } else {
+    const b = bj.value
+    todayIsWorkDay.value = getEffectiveSlotsForDate(b.year, b.month, b.day).isWorkDay
+    checkedInToday.value = Boolean(config.value?.checkInRecords?.[newKey]?.checkedIn)
+  }
+  if (todayIsWorkDay.value && !checkedInToday.value) {
+    showCheckInModal.value = true
+  }
+})
+
+watch(
+  () => todayProgress.value.statusText,
+  (newStatus, oldStatus) => {
+    if (!loaded.value || config.value?.offWorkSummaryEnabled === false) return
+    if (oldStatus === '正在挣钱中' && newStatus === '今日已下班') {
+      const storageFlag = 'salary_offwork_done_' + todayDateKey.value
+      try {
+        if (!localStorage.getItem(storageFlag)) {
+          localStorage.setItem(storageFlag, '1')
+          triggerOffWorkSummaryCelebration()
+        }
+      } catch {}
+    }
+  }
+)
+
+watch(isPowerSaveActive, startClockLoop)
+watch(() => config.value?.hydrateReminderMin, () => { if (loaded.value) restartHydrateTimer() })
 
 watch(
   () => [config.value?.skinConfig?.carouselEnabled, config.value?.skinConfig?.carouselIntervalSec],
   () => { if (loaded.value) restartCarousel() }
 )
+
+function onVisibilityChange() {
+  documentHidden.value = document.hidden
+}
+
+function onGlobalKeyDown(e) {
+  if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+    e.preventDefault()
+    togglePrivacyMode()
+  }
+}
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search)
@@ -1822,26 +2283,39 @@ onMounted(() => {
       layoutEditMode.value = !layoutEditMode.value
     } else if (action === 'resetLayout') {
       resetDialLayout()
+    } else if (action === 'applyAvoidLeftLayout') {
+      switchPage('today')
+      applyAvoidLeftIconsLayout()
+    } else if (action === 'togglePrivacy') {
+      togglePrivacyMode()
+    } else if (action === 'toggleEcoMode') {
+      toggleEcoMode()
+    } else if (action === 'setPowerPause') {
+      powerPaused.value = Boolean(payload)
     } else if (action === 'openCheckIn') {
       showCheckInModal.value = true
     } else if (action === 'syncClientState' && payload && typeof payload === 'object') {
       winAppStatus.value = { ...winAppStatus.value, ...payload }
     }
   }
-  fetchInitData()
-  const loop = () => {
-    nowUtcMs.value = Date.now()
-    rafId = requestAnimationFrame(loop)
-  }
-  rafId = requestAnimationFrame(loop)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('keydown', onGlobalKeyDown)
+  fetchInitData().then(() => {
+    restartHydrateTimer()
+  })
+  startClockLoop()
   telemetryTimer = setInterval(pushWinAppTelemetry, 500)
 })
 
 onUnmounted(() => {
   if (rafId) cancelAnimationFrame(rafId)
+  if (ecoTimer) clearInterval(ecoTimer)
+  if (hydrateTimer) clearInterval(hydrateTimer)
   if (carouselTimer) clearInterval(carouselTimer)
   if (toastTimer) clearTimeout(toastTimer)
   if (telemetryTimer) clearInterval(telemetryTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('keydown', onGlobalKeyDown)
   delete window.__salaryDesktopAction
 })
 </script>

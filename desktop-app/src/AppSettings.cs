@@ -19,6 +19,7 @@ namespace SalaryTrackerDesktop
         public int SettingsVersion { get; set; }
         public bool ShowTaskbarWidget { get; set; }
         public int TaskbarCustomX { get; set; }
+        public string TaskbarDockMode { get; set; }
         public bool PreferLocalBackend { get; set; }
 
         public AppSettings()
@@ -27,6 +28,7 @@ namespace SalaryTrackerDesktop
             SettingsVersion = 0;
             ShowTaskbarWidget = true;
             TaskbarCustomX = -1;
+            TaskbarDockMode = "right";
             PreferLocalBackend = true;
         }
 
@@ -71,6 +73,14 @@ namespace SalaryTrackerDesktop
                      loaded.WindowMode != ModeNormalWindow))
                 {
                     loaded.WindowMode = ModeWallpaperLayer;
+                }
+                if (string.IsNullOrEmpty(loaded.TaskbarDockMode) ||
+                    (loaded.TaskbarDockMode != "right" &&
+                     loaded.TaskbarDockMode != "left" &&
+                     loaded.TaskbarDockMode != "center_left" &&
+                     loaded.TaskbarDockMode != "custom"))
+                {
+                    loaded.TaskbarDockMode = "right";
                 }
                 if (loaded.SettingsVersion < CurrentSettingsVersion)
                 {

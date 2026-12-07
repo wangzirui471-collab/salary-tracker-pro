@@ -3,7 +3,10 @@
     <!-- 收起态胶囊 -->
     <button v-if="collapsed" class="glass-card dock-collapsed" @click="collapsed = false">
       <span>🎯</span>
-      <span v-if="nextGoal">距「{{ nextGoal.text }}」还差 <strong>¥{{ formatFen(nextGoal.amount - currentAmount) }}</strong></span>
+      <span v-if="nextGoal">
+        <template v-if="privacyMode">下一小目标进度 <strong>{{ Math.min(100, (currentAmount / Math.max(1, nextGoal.amount)) * 100).toFixed(1) }}%</strong></template>
+        <template v-else>距「{{ nextGoal.text }}」还差 <strong>¥{{ formatFen(nextGoal.amount - currentAmount) }}</strong></template>
+      </span>
       <span v-else>🏆 全部激励目标已达成！</span>
       <span style="color: var(--accent);">展开 ▴</span>
     </button>
@@ -25,10 +28,12 @@
       <div class="achieve-box">
         <div v-if="latestUnlocked" class="achieve-unlocked">
           <span class="achieve-badge">已解锁</span>
-          <span>{{ latestUnlocked.icon }} 赚到 ¥{{ latestUnlocked.amount }}，{{ latestUnlocked.text }}</span>
+          <span v-if="privacyMode">{{ latestUnlocked.icon }} 已解锁小确幸：{{ latestUnlocked.text }}</span>
+          <span v-else>{{ latestUnlocked.icon }} 赚到 ¥{{ latestUnlocked.amount }}，{{ latestUnlocked.text }}</span>
         </div>
         <div v-else class="hint">
-          💪 当前 ¥{{ formatFen(currentAmount) }}，冲向第一个目标（¥{{ nextGoal?.amount || 0 }}）！
+          <template v-if="privacyMode">💪 正在向第一个解压小目标前进！</template>
+          <template v-else>💪 当前 ¥{{ formatFen(currentAmount) }}，冲向第一个目标（¥{{ nextGoal?.amount || 0 }}）！</template>
         </div>
       </div>
 
@@ -37,7 +42,8 @@
         <div style="display: flex; justify-content: space-between; font-size: 12px; gap: 8px;">
           <span>下一目标：<strong>{{ nextGoal.icon }} {{ nextGoal.text }}</strong></span>
           <span style="color: var(--accent); font-weight: 700; white-space: nowrap;">
-            还差 ¥{{ formatFen(Math.max(0, nextGoal.amount - currentAmount)) }}
+            <template v-if="privacyMode">完成 {{ Math.min(100, (currentAmount / Math.max(1, nextGoal.amount)) * 100).toFixed(1) }}%</template>
+            <template v-else>还差 ¥{{ formatFen(Math.max(0, nextGoal.amount - currentAmount)) }}</template>
           </span>
         </div>
         <div class="progress-bar" style="height: 8px; margin-top: 6px;">
@@ -57,7 +63,7 @@
             class="goal-row"
             :class="{ done: currentAmount >= item.amount }"
           >
-            <span>{{ currentAmount >= item.amount ? '✅' : '⏳' }} {{ item.icon }} ¥{{ item.amount }} · {{ item.text }}</span>
+            <span>{{ currentAmount >= item.amount ? '✅' : '⏳' }} {{ item.icon }} {{ privacyMode ? '' : `¥${item.amount} · ` }}{{ item.text }}</span>
             <div style="display: flex; gap: 4px;">
               <button
                 v-if="currentAmount >= item.amount"
@@ -120,7 +126,8 @@ const props = defineProps({
   todayEarned: { type: Number, default: 0 },
   monthEarned: { type: Number, default: 0 },
   customDaily: { type: Array, default: () => [] },
-  customMonthly: { type: Array, default: () => [] }
+  customMonthly: { type: Array, default: () => [] },
+  privacyMode: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['add-goal', 'remove-goal', 'celebrate-goal', 'milestone-unlocked'])

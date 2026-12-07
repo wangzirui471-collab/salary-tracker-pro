@@ -432,5 +432,37 @@ namespace SalaryTrackerDesktop
                 return false;
             }
         }
+
+        public static bool IsDesktopOccluded(IntPtr selfMainHwnd, IntPtr selfWidgetHwnd)
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == selfMainHwnd || fg == selfWidgetHwnd) return false;
+                if (!IsWindowVisible(fg)) return false;
+
+                StringBuilder cls = new StringBuilder(128);
+                GetClassName(fg, cls, 128);
+                string c = cls.ToString();
+                if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd")
+                {
+                    return false;
+                }
+
+                RECT r;
+                if (!GetWindowRect(fg, out r)) return false;
+                Rectangle work = Screen.PrimaryScreen.WorkingArea;
+                int interW = Math.Max(0, Math.Min(work.Right, r.Right) - Math.Max(work.Left, r.Left));
+                int interH = Math.Max(0, Math.Min(work.Bottom, r.Bottom) - Math.Max(work.Top, r.Top));
+                long fgArea = (long)interW * (long)interH;
+                long workArea = (long)work.Width * (long)work.Height;
+                if (workArea <= 0) return false;
+                return fgArea * 100 >= workArea * 90;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 }

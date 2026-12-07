@@ -8,7 +8,7 @@
         </span>
       </div>
       <button class="btn btn-sm" @click="$emit('go-month')">
-        本月已赚 ¥{{ formatFen(monthEarned) }} →
+        {{ privacyMode ? '查看月度总览 →' : `本月已赚 ¥${formatFen(monthEarned)} →` }}
       </button>
     </div>
 
@@ -79,11 +79,14 @@
       <div class="dial-center">
         <div class="dial-status">{{ statusText }}</div>
         <div class="dial-money">
-          <span class="dial-yen">¥</span>{{ formatFen(todayEarnedTotal) }}
+          <span class="dial-yen">¥</span>{{ privacyMode ? '***.**' : formatFen(todayEarnedTotal) }}
         </div>
         <div class="dial-target" v-if="isWorkDay">
-          今日目标 ¥{{ formatFen(todayTargetTotal) }}
-          <span v-if="todayBonus > 0" class="dial-bonus">（含签到+{{ Math.round(todayBonus) }}）</span>
+          <template v-if="privacyMode">今日目标 ¥*** · 专注保护中</template>
+          <template v-else>
+            今日目标 ¥{{ formatFen(todayTargetTotal) }}
+            <span v-if="todayBonus > 0" class="dial-bonus">（含签到+{{ Math.round(todayBonus) }}）</span>
+          </template>
         </div>
         <div class="dial-target" v-else>今日休息 · 放松一下</div>
 
@@ -103,7 +106,7 @@
       </div>
       <div class="mini-pill">
         <span class="hint">每秒收益</span>
-        <strong>¥{{ perSecondRate.toFixed(4) }}/秒</strong>
+        <strong>{{ privacyMode ? '¥***.**/秒' : `¥${perSecondRate.toFixed(4)}/秒` }}</strong>
       </div>
       <div class="mini-pill">
         <span class="hint">本月出勤</span>
@@ -133,7 +136,9 @@ const props = defineProps({
   beijingSecond: { type: Number, default: 0 },
   beijingMs: { type: Number, default: 0 },
   accentColor: { type: String, default: '#38bdf8' },
-  secondaryColor: { type: String, default: '#6366f1' }
+  secondaryColor: { type: String, default: '#6366f1' },
+  privacyMode: { type: Boolean, default: false },
+  ecoMode: { type: Boolean, default: false }
 })
 
 defineEmits(['go-settings', 'go-month'])
@@ -143,7 +148,10 @@ const circumference = 2 * Math.PI * radius
 const clampedRatio = computed(() => Math.max(0, Math.min(1, props.todayRatio)))
 const dashOffset = computed(() => circumference * (1 - clampedRatio.value))
 const progressAngle = computed(() => clampedRatio.value * 360)
-const secondAngle = computed(() => ((props.beijingSecond + props.beijingMs / 1000) / 60) * 360)
+const secondAngle = computed(() => {
+  const s = props.ecoMode ? props.beijingSecond : (props.beijingSecond + props.beijingMs / 1000)
+  return (s / 60) * 360
+})
 
 function formatFen(val) {
   return (Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100).toFixed(2)

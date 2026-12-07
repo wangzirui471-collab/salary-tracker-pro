@@ -17,9 +17,13 @@
     <Teleport to="body">
       <div v-if="showModal" class="modal-mask" :style="themeVars" @click.self="showModal = false">
       <div class="modal-box city-modal">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
           <h3 style="font-size: 17px;">选择中国城市天气</h3>
-          <button class="btn btn-sm" @click="showModal = false">关闭</button>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <span v-if="lastUpdatedStr" class="hint">更新于 {{ lastUpdatedStr }}</span>
+            <button class="btn btn-sm" @click="fetchWeather" :disabled="loading">{{ loading ? '刷新中...' : '🔄 立即刷新' }}</button>
+            <button class="btn btn-sm" @click="showModal = false">关闭</button>
+          </div>
         </div>
 
         <div style="display: flex; gap: 8px;">
@@ -72,7 +76,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps({
   city: { type: String, default: '北京' },
@@ -131,6 +135,8 @@ const searchQuery = ref('')
 const searching = ref(false)
 const searchResults = ref([])
 const searchError = ref('')
+const lastUpdatedStr = ref('')
+let weatherTimer = null
 
 function mapWeatherCode(code) {
   if (code === 0) return { icon: '☀️', label: '晴' }
@@ -163,6 +169,8 @@ async function fetchWeather() {
       maxTemp: data.daily?.temperature_2m_max?.[0] != null ? Math.round(data.daily.temperature_2m_max[0]) : null,
       timeText: cur.time || ''
     }
+    const now = new Date()
+    lastUpdatedStr.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   } catch {
     weather.value = null
   } finally {
@@ -209,7 +217,13 @@ async function searchCityOnline() {
 }
 
 watch(() => [props.lat, props.lon], fetchWeather)
-onMounted(fetchWeather)
+onMounted(() => {
+  fetchWeather()
+  weatherTimer = setInterval(fetchWeather, 30 * 60 * 1000)
+})
+onUnmounted(() => {
+  if (weatherTimer) clearInterval(weatherTimer)
+})
 </script>
 
 <style scoped>
