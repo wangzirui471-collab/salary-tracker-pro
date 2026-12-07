@@ -13,8 +13,9 @@
       <span class="weather-switch">切换 ▾</span>
     </button>
 
-    <!-- 中国城市选择弹窗 -->
-    <div v-if="showModal" class="modal-mask" @click.self="showModal = false">
+    <!-- 中国城市选择弹窗（使用 Teleport 挂载到 body，避免受顶部导航栏 backdrop-filter 包含块裁剪） -->
+    <Teleport to="body">
+      <div v-if="showModal" class="modal-mask" :style="themeVars" @click.self="showModal = false">
       <div class="modal-box city-modal">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <h3 style="font-size: 17px;">选择中国城市天气</h3>
@@ -65,7 +66,8 @@
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -75,7 +77,8 @@ import { ref, watch, onMounted } from 'vue'
 const props = defineProps({
   city: { type: String, default: '北京' },
   lat: { type: Number, default: 39.9042 },
-  lon: { type: Number, default: 116.4074 }
+  lon: { type: Number, default: 116.4074 },
+  themeVars: { type: Object, default: () => ({}) }
 })
 
 const emit = defineEmits(['update-city'])

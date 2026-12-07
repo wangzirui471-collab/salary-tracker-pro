@@ -72,6 +72,7 @@
             :city="config.weatherCity || '北京'"
             :lat="config.weatherLat ?? 39.9042"
             :lon="config.weatherLon ?? 116.4074"
+            :theme-vars="themeCssVars"
             @update-city="onUpdateCity"
           />
 
