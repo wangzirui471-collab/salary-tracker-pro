@@ -104,7 +104,7 @@
     </div>
   </template>
 
-  <div class="app-shell" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
+  <div class="app-shell" :class="{ 'is-desktop-mode': desktopMode }" :style="themeCssVars" v-if="loaded && !pureWallpaperMode">
     <!-- 顶部极简导航栏（桌面纯净模式下隐藏） -->
     <header v-if="!desktopMode" class="glass-card navbar">
       <div class="nav-left">
@@ -1347,6 +1347,7 @@ function resetDialLayout() {
 function enterDesktopMode() {
   activePage.value = 'today'
   desktopMode.value = true
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function exitDesktopMode() {

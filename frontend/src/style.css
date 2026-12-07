@@ -66,6 +66,10 @@ body {
   text-shadow: var(--text-shadow);
 }
 
+.app-shell.is-desktop-mode {
+  padding-top: 106px;
+}
+
 /* 液态通透毛玻璃卡片：清晰透出背后壁纸，同时文字锐利易读 */
 .glass-card {
   background: rgba(var(--card-rgb), var(--card-alpha));
